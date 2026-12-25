@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.trackmygymgains.R
 import com.trackmygymgains.data.model.SetOutcome
 import com.trackmygymgains.data.repo.LoggedSet
+import com.trackmygymgains.ui.common.NoteRow
 import com.trackmygymgains.ui.common.formatRest
 
 /**
@@ -212,28 +213,15 @@ private fun ExerciseNote(note: String?, onEdit: () -> Unit) {
             Text(stringResource(R.string.workout_note_add))
         }
     } else {
-        Row(
+        NoteRow(
+            note = note,
+            iconDescription = stringResource(R.string.workout_note_edit),
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onEdit)
                 .heightIn(min = 48.dp)
                 .testTag(WorkoutTags.NOTE),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_sticky_note_2),
-                contentDescription = stringResource(R.string.workout_note_edit),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                note,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        )
     }
 }
 

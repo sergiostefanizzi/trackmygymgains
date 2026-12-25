@@ -147,7 +147,8 @@ private fun ExerciseSummaryCard(ex: SummaryExercise) {
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    stringResource(R.string.workout_progress, ex.loggedSets.size, ex.exercise.sets),
+                    // Only what was done: the plan may have been edited since.
+                    stringResource(R.string.exercise_sets_only, ex.loggedSets.size),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }

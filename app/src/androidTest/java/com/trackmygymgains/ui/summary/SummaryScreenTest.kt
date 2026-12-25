@@ -50,7 +50,8 @@ class SummaryScreenTest {
         rule.onNodeWithText("Durata: 1 h 05 min").assertIsDisplayed()
         rule.onNodeWithText("2/5 serie").assertIsDisplayed()
         rule.onNodeWithText("PULL UP").assertIsDisplayed()
-        rule.onNodeWithText("2/3 serie").assertIsDisplayed()
+        rule.onNodeWithText("2 serie").assertIsDisplayed()
+        rule.onNodeWithText("0 serie").assertIsDisplayed()
         rule.onNodeWithText("82,5 kg × 6 · Buffer RIR 2").assertIsDisplayed()
         rule.onNodeWithText("80 kg × 5 · Cedimento").assertIsDisplayed()
         rule.onNodeWithText("Nessuna serie registrata").assertIsDisplayed()
@@ -87,6 +88,16 @@ class SummaryScreenTest {
         rule.onNodeWithText("Nota: ottima giornata").assertIsDisplayed()
         rule.onNodeWithText("DISTENSIONI").assertIsDisplayed()
         rule.onNodeWithText("Nota: saltato per il ginocchio").assertIsDisplayed()
+    }
+
+    @Test
+    fun exerciseCardsDoNotShowThePlannedValuesOfTheCurrentPlan() {
+        rule.setContent { TrackMyGymGainsTheme { SummaryScreen(state = state(), onHome = {}) } }
+
+        rule.onNodeWithText("2/3 serie").assertDoesNotExist()
+        rule.onNodeWithText("0/2 serie").assertDoesNotExist()
+        rule.onNodeWithText("4-6", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("6-8", substring = true).assertDoesNotExist()
     }
 
     @Test

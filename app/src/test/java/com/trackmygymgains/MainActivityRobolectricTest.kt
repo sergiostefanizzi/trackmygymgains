@@ -153,14 +153,15 @@ class MainActivityWithPlanRobolectricTest {
     @Test
     fun withPlanShowsHomeWithDays() {
         val first = referencePlanExpected.first()
-        val summary = context.getString(
-            R.string.home_day_summary,
-            first.name,
-            context.resources.getQuantityString(R.plurals.exercises_count, first.exercises.size, first.exercises.size),
-        )
         waitForDays()
-        composeRule.onNodeWithText(summary).assertIsDisplayed()
-        composeRule.onNodeWithText("FULL BODY 1 · 7 esercizi").assertIsDisplayed()
+        composeRule.onNodeWithText(first.name, useUnmergedTree = true).assertIsDisplayed()
+        val exercises =
+            context.resources.getQuantityString(R.plurals.exercises_count, first.exercises.size, first.exercises.size)
+        val sets = context.getString(R.string.exercise_sets_only, first.exercises.sumOf { it.sets })
+        composeRule
+            .onNodeWithText(context.getString(R.string.workout_day_counts, exercises, sets), useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(first.exercises.first().name, useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -179,7 +180,7 @@ class MainActivityWithPlanRobolectricTest {
 
     private fun waitForDays() {
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodes(hasText("FULL BODY 1 · 7 esercizi")).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(hasText("FULL BODY 1")).fetchSemanticsNodes().isNotEmpty()
         }
     }
 

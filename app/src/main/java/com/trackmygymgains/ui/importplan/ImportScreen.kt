@@ -57,6 +57,7 @@ import com.trackmygymgains.data.plan.ParsedExercise
 import com.trackmygymgains.data.plan.ParsedHistorySession
 import com.trackmygymgains.ui.common.formatDateRange
 import com.trackmygymgains.ui.common.formatRest
+import com.trackmygymgains.ui.common.setsRepsLabel
 import java.util.Locale
 
 object ImportTags {
@@ -384,9 +385,7 @@ private fun DayPreview(day: ParsedDay) {
 private fun ExerciseRow(exercise: ParsedExercise) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(exercise.name, style = MaterialTheme.typography.bodyLarge)
-        val setsReps = exercise.targetReps
-            ?.let { stringResource(R.string.exercise_sets_reps, exercise.sets, it) }
-            ?: stringResource(R.string.exercise_sets_only, exercise.sets)
+        val setsReps = setsRepsLabel(exercise.sets, exercise.targetReps)
         val details = listOfNotNull(
             setsReps,
             exercise.targetRir?.let { stringResource(R.string.exercise_rir, it) },

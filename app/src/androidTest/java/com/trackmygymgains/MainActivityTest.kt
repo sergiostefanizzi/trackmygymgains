@@ -84,7 +84,7 @@ class MainActivityWithPlanTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private val dayTitle = "FULL BODY 1 · 7 esercizi"
+    private val dayTitle = "FULL BODY 1"
     private val firstDay = referencePlanExpected.first()
     private val totalSets = firstDay.exercises.sumOf { it.sets }
 
@@ -106,12 +106,14 @@ class MainActivityWithPlanTest {
     fun switchingSectionKeepsStackAndScrollAndReselectingPopsToRoot() {
         waitForText(dayTitle)
         composeRule.onNodeWithText(dayTitle, useUnmergedTree = true).performClick()
-        waitForText("PULL UP")
+        waitForTag(DayDetailTags.START)
+        // Summary line, then one card per exercise.
         composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(firstDay.exercises.size)
 
         openSection(BottomBarTags.HISTORY)
         openSection(BottomBarTags.PLAN)
         composeRule.onNodeWithTag(DayDetailTags.START).assertIsDisplayed()
+        composeRule.onNodeWithText(firstDay.exercises.last().name).assertIsDisplayed()
 
         openSection(BottomBarTags.PLAN)
         composeRule.onNodeWithText(dayTitle).assertIsDisplayed()
@@ -180,7 +182,7 @@ class MainActivityWithPlanTest {
         composeRule.onNodeWithTag(WorkoutTabTags.DAY_LIST).assertIsDisplayed()
         composeRule.onAllNodesWithText(context.getString(R.string.home_start_workout)).onFirst().performClick()
 
-        waitForText("PULL UP")
+        waitForTag(WorkoutTags.LOAD_FIELD)
         composeRule.onNodeWithTag(WorkoutTags.SET_SUMMARY).assertDoesNotExist()
         logSet("82", "7")
         waitForText("82 kg × 7")
@@ -235,14 +237,13 @@ class MainActivityWithPlanTest {
 
         waitForText(dayTitle)
         composeRule.onNodeWithText(dayTitle, useUnmergedTree = true).performClick()
-        waitForText("PULL UP")
+        waitForTag(DayDetailTags.START)
         composeRule.onNodeWithContentDescription(back).performClick()
         waitForText(dayTitle)
         composeRule.onNodeWithTag(HomeTags.OPEN_SESSION).assertDoesNotExist()
 
         composeRule.onNodeWithText(dayTitle, useUnmergedTree = true).performClick()
-        waitForText("PULL UP")
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(firstDay.exercises.size)
+        waitForTag(DayDetailTags.START)
         composeRule.onNodeWithTag(DayDetailTags.START).performClick()
         waitForTag(WorkoutTags.LOAD_FIELD)
         composeRule.onNodeWithTag(BottomBarTags.WORKOUT).assertIsSelected()
@@ -269,7 +270,8 @@ class MainActivityWithPlanTest {
     private fun startFromPlan() {
         waitForText(dayTitle)
         composeRule.onAllNodesWithText(context.getString(R.string.home_start_workout)).onFirst().performClick()
-        waitForText("PULL UP")
+        // The plan lists the exercise names too, so wait for something only the workout has.
+        waitForTag(WorkoutTags.LOAD_FIELD)
     }
 
     private fun logSet(load: String, reps: String) {

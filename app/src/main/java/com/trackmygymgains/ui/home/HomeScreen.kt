@@ -3,11 +3,13 @@ package com.trackmygymgains.ui.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,6 +18,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -28,14 +31,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trackmygymgains.R
+import com.trackmygymgains.data.repo.PlannedExercise
 import com.trackmygymgains.data.repo.WorkoutDay
 import com.trackmygymgains.ui.common.NoPlanContent
+import com.trackmygymgains.ui.common.StartWorkoutLabel
+import com.trackmygymgains.ui.common.dayCountsLabel
+import com.trackmygymgains.ui.common.setsRepsLabel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -89,6 +95,7 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = 56.dp,
                 title = {
                     Text((state as? HomeUiState.Content)?.plan?.name ?: stringResource(R.string.nav_plan))
                 },
@@ -100,7 +107,7 @@ fun HomeScreen(
                 is HomeUiState.Content -> {
                     val open = state.openSession
                     LazyColumn(
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (open != null) {
@@ -137,34 +144,61 @@ fun HomeScreen(
     }
 }
 
-/** A plan day with its start button. */
+/** A plan day: its exercises and the button that starts it. Tapping it opens the day. */
 @Composable
 private fun DayCard(day: WorkoutDay, startEnabled: Boolean, onOpen: () -> Unit, onStart: () -> Unit) {
-    val modifier = Modifier.fillMaxWidth().testTag(HomeTags.dayTag(day.id))
-    val content: @Composable ColumnScope.() -> Unit = {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(
-                        R.string.home_day_summary,
-                        day.name,
-                        pluralStringResource(R.plurals.exercises_count, day.exercises.size, day.exercises.size),
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
+    Card(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth().testTag(HomeTags.dayTag(day.id)),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(day.name, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        dayCountsLabel(day.exercises.size, day.exercises.sumOf { it.sets }),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
             }
-            Button(
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                day.exercises.forEach { ExerciseLine(it) }
+            }
+            FilledTonalButton(
                 onClick = onStart,
                 enabled = startEnabled,
-                modifier = Modifier.fillMaxWidth().testTag(HomeTags.startTag(day.id)),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HomeTags.startTag(day.id)),
             ) {
-                Text(stringResource(R.string.home_start_workout))
+                StartWorkoutLabel()
             }
         }
     }
-    Card(onClick = onOpen, modifier = modifier, content = content)
+}
+
+/** Name and "4 × 6-8" of an exercise; the targets go to the next line when there is no room. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExerciseLine(exercise: PlannedExercise) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(
+            exercise.name,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(end = 12.dp),
+        )
+        Text(
+            setsRepsLabel(exercise.sets, exercise.targetReps),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /** Compact "workout in progress" card. */
@@ -172,6 +206,7 @@ private fun DayCard(day: WorkoutDay, startEnabled: Boolean, onOpen: () -> Unit, 
 private fun OpenSessionCard(open: OpenSessionInfo, onResume: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().testTag(HomeTags.OPEN_SESSION),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
         Row(
@@ -195,7 +230,7 @@ private fun OpenSessionCard(open: OpenSessionInfo, onResume: () -> Unit) {
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
-            Button(onClick = onResume, modifier = Modifier.testTag(HomeTags.RESUME)) {
+            Button(onClick = onResume, modifier = Modifier.heightIn(min = 48.dp).testTag(HomeTags.RESUME)) {
                 Text(stringResource(R.string.home_resume))
             }
         }

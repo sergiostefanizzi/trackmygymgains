@@ -8,16 +8,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -32,8 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -42,6 +37,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trackmygymgains.R
 import com.trackmygymgains.ui.common.NoPlanContent
+import com.trackmygymgains.ui.common.StartWorkoutLabel
+import com.trackmygymgains.ui.common.dayCountsLabel
 import com.trackmygymgains.ui.common.formatShortDate
 import com.trackmygymgains.ui.home.HomeTags
 import java.time.Year
@@ -148,11 +145,7 @@ private fun StartDayCard(day: StartDayUi, lastDone: String?, onStart: () -> Unit
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(day.name, style = MaterialTheme.typography.titleLarge)
                 Text(
-                    stringResource(
-                        R.string.workout_day_counts,
-                        pluralStringResource(R.plurals.exercises_count, day.exerciseCount, day.exerciseCount),
-                        stringResource(R.string.exercise_sets_only, day.setCount),
-                    ),
+                    dayCountsLabel(day.exerciseCount, day.setCount),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
@@ -166,12 +159,7 @@ private fun StartDayCard(day: StartDayUi, lastDone: String?, onStart: () -> Unit
                 onClick = onStart,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HomeTags.startTag(day.id)),
             ) {
-                Icon(
-                    painterResource(R.drawable.ic_play_arrow_filled),
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = ButtonDefaults.IconSpacing).size(ButtonDefaults.IconSize),
-                )
-                Text(stringResource(R.string.home_start_workout))
+                StartWorkoutLabel()
             }
         }
     }

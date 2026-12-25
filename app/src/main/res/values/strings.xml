@@ -55,7 +55,6 @@
     </plurals>
 
     <!-- Home -->
-    <string name="home_day_summary">%1$s · %2$s</string>
     <string name="home_start_workout">Inizia allenamento</string>
     <string name="home_start_disabled_hint">Hai già un allenamento in corso: terminalo o annullalo per iniziarne un altro.</string>
     <string name="home_open_session_title">Allenamento in corso</string>
@@ -135,6 +134,10 @@
 
     <!-- Day detail -->
     <string name="day_not_found">Giorno non trovato</string>
+    <string name="day_target_sets">Serie</string>
+    <string name="day_target_rest">Recupero</string>
+    <string name="day_note">Nota</string>
+    <string name="day_edit_exercise">Modifica esercizio</string>
 
     <!-- Summary -->
     <string name="summary_title">Riepilogo allenamento</string>

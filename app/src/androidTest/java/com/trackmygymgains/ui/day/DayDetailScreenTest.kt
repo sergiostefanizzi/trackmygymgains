@@ -1,5 +1,11 @@
 package com.trackmygymgains.ui.day
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -36,10 +42,15 @@ class DayDetailScreenTest {
     private var backs = 0
     private var starts = 0
 
-    private fun setContent(state: DayDetailUiState) {
+    private fun setContent(state: DayDetailUiState, onEditExercise: ((Long) -> Unit)? = null) {
         rule.setContent {
             TrackMyGymGainsTheme {
-                DayDetailScreen(state = state, onBack = { backs++ }, onStart = { starts++ })
+                DayDetailScreen(
+                    state = state,
+                    onBack = { backs++ },
+                    onStart = { starts++ },
+                    onEditExercise = onEditExercise,
+                )
             }
         }
     }
@@ -57,6 +68,42 @@ class DayDetailScreenTest {
         rule.onNodeWithText("4-6", substring = true).assertIsDisplayed()
         rule.onNodeWithTag(DayDetailTags.LAST_PERFORMANCE).assertIsDisplayed()
         rule.onNodeWithText("NO ELASTICO").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsSummaryLineAndLabelledTargets() {
+        setContent(ready(DayExerciseUi(pullUp)))
+
+        rule.onNodeWithText("1 esercizio · 3 serie").assertIsDisplayed()
+        for (text in listOf("Serie", "3", "Ripetizioni", "4-6", "RIR", "1-2", "Recupero", "3:00")) {
+            rule.onNodeWithText(text).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun exercisesAreReadOnlyWithoutAnEditCallback() {
+        setContent(ready(DayExerciseUi(pullUp)))
+
+        rule.onNodeWithTag(DayDetailTags.EDIT_ICON, useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag(DayDetailTags.EXERCISE_CARD).assertHasNoClickAction()
+    }
+
+    @Test
+    fun tappingAnExerciseEditsItWhenTheCallbackIsGiven() {
+        val edited = mutableListOf<Long>()
+        setContent(ready(DayExerciseUi(adductor)), onEditExercise = { edited += it })
+
+        rule.onNodeWithTag(DayDetailTags.EDIT_ICON, useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag(DayDetailTags.EXERCISE_CARD)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assert(
+                SemanticsMatcher("click label is Modifica esercizio") {
+                    it.config[SemanticsActions.OnClick].label == context.getString(R.string.day_edit_exercise)
+                },
+            )
+            .performClick()
+
+        assertEquals(listOf(adductor.id), edited)
     }
 
     @Test

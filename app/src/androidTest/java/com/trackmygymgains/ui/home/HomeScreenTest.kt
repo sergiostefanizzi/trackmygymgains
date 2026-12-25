@@ -4,6 +4,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -70,8 +72,20 @@ class HomeScreenTest {
         setContent(HomeUiState.Content(plan), Calls())
 
         rule.onNodeWithText("Scheda test").assertIsDisplayed()
-        rule.onNodeWithText("FULL BODY 1 · 7 esercizi").assertIsDisplayed()
-        rule.onNodeWithText("FULL BODY 2 · 1 esercizio").assertIsDisplayed()
+        rule.onNodeWithText("FULL BODY 1", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("7 esercizi · 21 serie", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("FULL BODY 2", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("1 esercizio · 3 serie", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun dayCardListsEveryExerciseWithSetsAndReps() {
+        setContent(HomeUiState.Content(plan), Calls())
+
+        for (i in 0 until 7) {
+            rule.onNodeWithText("EX $i", useUnmergedTree = true).assertExists()
+        }
+        rule.onAllNodesWithText("3 × 8", useUnmergedTree = true).onFirst().assertIsDisplayed()
     }
 
     @Test
@@ -103,8 +117,8 @@ class HomeScreenTest {
         setContent(HomeUiState.Content(plan), calls)
 
         rule.onNodeWithTag(HomeTags.dayTag(2)).assertIsDisplayed()
-        // The unmerged title: the centre of the card is covered by the start button.
-        rule.onNodeWithText("FULL BODY 2 · 1 esercizio", useUnmergedTree = true).performClick()
+        // The unmerged counts: the centre of the card may be covered by the start button.
+        rule.onNodeWithText("1 esercizio · 3 serie", useUnmergedTree = true).performClick()
 
         assertEquals(listOf(2L), calls.opened)
         assertEquals(emptyList<Long>(), calls.started)
@@ -130,7 +144,7 @@ class HomeScreenTest {
         assertEquals(emptyList<Long>(), calls.opened)
         assertEquals(emptyList<Long>(), calls.started)
 
-        rule.onNodeWithText("FULL BODY 1 · 7 esercizi", useUnmergedTree = true).performClick()
+        rule.onNodeWithText("7 esercizi · 21 serie", useUnmergedTree = true).performClick()
         assertEquals(listOf(1L), calls.opened)
     }
 
