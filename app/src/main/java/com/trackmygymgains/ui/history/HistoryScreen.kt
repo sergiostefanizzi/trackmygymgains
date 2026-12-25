@@ -2,7 +2,6 @@ package com.trackmygymgains.ui.history
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trackmygymgains.R
+import com.trackmygymgains.ui.common.EmptyState
 import com.trackmygymgains.ui.common.formatDuration
 import com.trackmygymgains.ui.common.formatSessionDate
 import com.trackmygymgains.ui.common.formatSessionDateTime
@@ -89,13 +89,13 @@ fun HistoryScreen(
         when (state) {
             HistoryUiState.Loading -> Unit
             is HistoryUiState.Content -> if (state.items.isEmpty()) {
-                Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
-                    Text(
-                        stringResource(R.string.history_empty),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.testTag(HistoryTags.EMPTY),
-                    )
-                }
+                EmptyState(
+                    icon = R.drawable.ic_history,
+                    title = R.string.history_empty_title,
+                    text = R.string.history_empty_text,
+                    tag = HistoryTags.EMPTY,
+                    modifier = Modifier.padding(padding),
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(padding).testTag(HistoryTags.LIST),

@@ -7,8 +7,10 @@
     <string name="nav_workout">Allenamento</string>
     <string name="nav_history">Storico</string>
     <string name="nav_settings">Impostazioni</string>
+    <string name="nav_workout_in_progress">Allenamento in corso</string>
     <!-- No plan -->
-    <string name="no_plan_text">Nessuna scheda importata.</string>
+    <string name="no_plan_title">Nessuna scheda</string>
+    <string name="no_plan_text">Importa la tua scheda per vedere gli esercizi e iniziare ad allenarti.</string>
     <string name="no_plan_import">Importa scheda</string>
     <!-- Settings -->
     <string name="settings_title">Impostazioni</string>
@@ -150,7 +152,8 @@
 
     <!-- History -->
     <string name="history_title">Storico</string>
-    <string name="history_empty">Nessun allenamento completato</string>
+    <string name="history_empty_title">Ancora nessun allenamento</string>
+    <string name="history_empty_text">Qui troverai gli allenamenti completati.</string>
     <string name="history_sets_only">%1$d serie</string>
     <string name="history_imported">Importato</string>
     <string name="history_delete">Elimina</string>

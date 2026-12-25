@@ -153,6 +153,21 @@ class MainActivityWithPlanTest {
     }
 
     @Test
+    fun workoutBadgeShowsOnlyWhileASessionIsOpen() {
+        waitForText(dayTitle)
+        composeRule.onNodeWithTag(BottomBarTags.WORKOUT_BADGE).assertDoesNotExist()
+
+        startFromPlan()
+        composeRule.onNodeWithTag(BottomBarTags.WORKOUT_BADGE).assertIsDisplayed()
+
+        composeRule.onNodeWithTag(WorkoutTags.MENU).performClick()
+        composeRule.onNodeWithTag(WorkoutTags.CANCEL_SESSION).performClick()
+        composeRule.onNodeWithTag(WorkoutTags.CANCEL_CONFIRM).performClick()
+        waitForTag(WorkoutTabTags.DAY_LIST)
+        composeRule.onNodeWithTag(BottomBarTags.WORKOUT_BADGE).assertDoesNotExist()
+    }
+
+    @Test
     fun finishShowsSummaryThenDayListAndSecondWorkoutStartsClean() {
         startFromPlan()
         logSet("80", "8")

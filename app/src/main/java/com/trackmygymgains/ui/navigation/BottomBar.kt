@@ -2,6 +2,8 @@ package com.trackmygymgains.ui.navigation
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -13,6 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavController
@@ -26,6 +30,7 @@ object BottomBarTags {
     const val WORKOUT = "bottom_bar_workout"
     const val HISTORY = "bottom_bar_history"
     const val SETTINGS = "bottom_bar_settings"
+    const val WORKOUT_BADGE = "bottom_bar_workout_badge"
 }
 
 /** The sections of the bottom bar, in display order. Each one is a nested graph starting at [root]. */
@@ -71,12 +76,15 @@ internal fun NavController.openSectionRoot(section: Section) {
     popBackStack(section.root, inclusive = false)
 }
 
+/** Bottom bar; [workoutOpen] shows a dot on the workout item while a session is open. */
 @Composable
-internal fun AppBottomBar(navController: NavController) {
+internal fun AppBottomBar(navController: NavController, workoutOpen: Boolean) {
     val entry by navController.currentBackStackEntryAsState()
+    val workoutInProgress = stringResource(R.string.nav_workout_in_progress)
     NavigationBar {
         Section.entries.forEach { section ->
             val selected = entry?.destination?.hierarchy?.any { it.route == section.graph } == true
+            val badged = section == Section.WORKOUT && workoutOpen
             NavigationBarItem(
                 selected = selected,
                 onClick = {
@@ -88,10 +96,21 @@ internal fun AppBottomBar(navController: NavController) {
                 },
                 icon = {
                     // The label already names the item.
-                    Icon(
-                        painterResource(if (selected) section.selectedIcon else section.icon),
-                        contentDescription = null,
-                    )
+                    val iconPainter = painterResource(if (selected) section.selectedIcon else section.icon)
+                    if (badged) {
+                        BadgedBox(
+                            badge = {
+                                Badge(
+                                    modifier = Modifier.testTag(BottomBarTags.WORKOUT_BADGE),
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                )
+                            },
+                        ) {
+                            Icon(iconPainter, contentDescription = null)
+                        }
+                    } else {
+                        Icon(iconPainter, contentDescription = null)
+                    }
                 },
                 label = { Text(stringResource(section.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 alwaysShowLabel = true,
@@ -100,7 +119,11 @@ internal fun AppBottomBar(navController: NavController) {
                     selectedTextColor = MaterialTheme.colorScheme.onSurface,
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                 ),
-                modifier = Modifier.testTag(section.tag),
+                modifier = Modifier
+                    .testTag(section.tag)
+                    .then(
+                        if (badged) Modifier.semantics { stateDescription = workoutInProgress } else Modifier,
+                    ),
             )
         }
     }

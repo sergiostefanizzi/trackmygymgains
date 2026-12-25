@@ -25,11 +25,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import com.trackmygymgains.TrackMyGymGainsApp
 import com.trackmygymgains.ui.day.DayDetailViewModel
 import com.trackmygymgains.ui.summary.SummaryViewModel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 object Routes {
@@ -54,6 +57,10 @@ const val START_LOADING_TAG = "start_loading"
 @Composable
 fun AppNavHost() {
     val app = LocalContext.current.applicationContext as TrackMyGymGainsApp
+    val workoutOpenFlow = remember {
+        app.container.sessionRepository.observeOpenSession().map { it != null }.distinctUntilChanged()
+    }
+    val workoutOpen by workoutOpenFlow.collectAsStateWithLifecycle(initialValue = false)
     // Decided once, so later changes of the open session do not reset the graph.
     var startGraph by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
@@ -79,7 +86,7 @@ fun AppNavHost() {
     }
     // This scaffold owns the bottom bar and the navigation-bar inset; the screens handle the top ones.
     Scaffold(
-        bottomBar = { AppBottomBar(navController) },
+        bottomBar = { AppBottomBar(navController, workoutOpen) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets(0.dp),
     ) { padding ->

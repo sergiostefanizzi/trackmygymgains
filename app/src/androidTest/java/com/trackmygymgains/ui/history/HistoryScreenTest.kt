@@ -108,7 +108,8 @@ class HistoryScreenTest {
         setContent(HistoryUiState.Content(emptyList()), Calls())
 
         rule.onNodeWithTag(HistoryTags.EMPTY).assertIsDisplayed()
-        rule.onNodeWithText("Nessun allenamento completato").assertIsDisplayed()
+        rule.onNodeWithText("Ancora nessun allenamento").assertIsDisplayed()
+        rule.onNodeWithText("Qui troverai gli allenamenti completati.").assertIsDisplayed()
     }
 
     @Test
