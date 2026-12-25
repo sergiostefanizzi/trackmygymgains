@@ -2,6 +2,7 @@ package com.trackmygymgains.ui.day
 
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.test.core.app.ApplicationProvider
@@ -15,8 +16,10 @@ import com.trackmygymgains.data.repo.WorkoutDay
 import com.trackmygymgains.testing.REFERENCE_SHEET_NAME
 import com.trackmygymgains.testing.referencePlanExpected
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -45,6 +48,8 @@ class EditExerciseViewModelTest {
     /** SQL of the writes to exercise targets and custom notes. */
     private val writes = CopyOnWriteArrayList<String>()
 
+    private val editors = mutableListOf<EditExerciseViewModel>()
+
     private val first get() = day.exercises.first()
 
     @Before
@@ -68,13 +73,15 @@ class EditExerciseViewModelTest {
     }
 
     @After
-    fun tearDown() {
+    fun tearDown(): Unit = runBlocking {
+        // The editors keep observing the database: stop them before closing it.
+        editors.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
         db.close()
         Dispatchers.resetMain()
     }
 
     private fun viewModel(savedState: SavedStateHandle = SavedStateHandle()) =
-        EditExerciseViewModel(savedState, plans, sessions)
+        EditExerciseViewModel(savedState, plans, sessions).also { editors += it }
 
     private fun opened(exercise: PlannedExercise = first) = viewModel().apply { open(exercise) }
 
