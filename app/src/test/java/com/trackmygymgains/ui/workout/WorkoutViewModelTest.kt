@@ -259,6 +259,53 @@ class WorkoutViewModelTest {
         assertEquals(RestTimerState.Idle, timer.state.value)
     }
 
+    private fun WorkoutUiState.Ready.note(name: String) =
+        exercises.single { it.exercise.name.trim().equals(name.trim(), ignoreCase = true) }.exercise.notes
+
+    @Test
+    fun savingNoteUpdatesStateAndLeavesSetsAndRestUntouched() = runTest {
+        val timer = newTimer()
+        val vm = WorkoutViewModel(sessions.startSession(dayId), sessions, plans, timer)
+        val ex = exercises.first()
+        vm.completeSet(ex.id, 1, 80.0, 6, SetOutcome.BUFFER, 1).join()
+        val before = ready(vm) { it.exercises.first().loggedSets.size == 1 }
+        val rest = timer.running()
+
+        vm.saveNote(ex.name, "  Presa larga ").join()
+        val state = ready(vm) { it.note(ex.name) == "Presa larga" }
+
+        assertEquals(before.exercises.first().loggedSets, state.exercises.first().loggedSets)
+        assertEquals(before.exercises.first().currentForm, state.exercises.first().currentForm)
+        assertEquals(rest.endAtMillis, timer.running().endAtMillis)
+        assertEquals(rest.totalSeconds, timer.running().totalSeconds)
+        assertEquals(rest.label, timer.running().label)
+
+        vm.saveNote(ex.name, " ").join()
+        assertNull(ready(vm) { it.note(ex.name) == null }.note(ex.name))
+    }
+
+    @Test
+    fun savedNoteIsShownForTheSameExerciseInAnotherDay() = runTest {
+        val shared = referencePlanExpected[0].exercises.first()
+        val second = referencePlanExpected[1]
+        val days = listOf(
+            referencePlanExpected[0],
+            second.copy(exercises = second.exercises + shared.copy(name = " ${shared.name.lowercase()} ")),
+        )
+        plans.importPlan(ParsedPlan(REFERENCE_SHEET_NAME, days, emptyList()), "scheda.xlsx", "Due giorni")
+        val (day1, day2) = plans.getActivePlan()!!.days
+        val firstSession = sessions.startSession(day1.id)
+        val vm = WorkoutViewModel(firstSession, sessions, plans, newTimer())
+        ready(vm)
+
+        vm.saveNote(shared.name, "Nuova nota").join()
+        ready(vm) { it.note(shared.name) == "Nuova nota" }
+        sessions.finishSession(firstSession)
+        val other = WorkoutViewModel(sessions.startSession(day2.id), sessions, plans, newTimer())
+
+        assertEquals("Nuova nota", ready(other).note(shared.name))
+    }
+
     private suspend fun finishedSession(ex: PlannedExercise, reps: List<Int>, load: Double) {
         val id = sessions.startSession(dayId)
         reps.forEachIndexed { i, r -> sessions.logSet(id, ex.id, i + 1, load, r, SetOutcome.BUFFER, 1) }

@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import java.time.Year
 import java.time.ZoneId
@@ -54,6 +56,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -101,6 +105,11 @@ object WorkoutTags {
     const val REST_FINISHED = "workout_rest_finished"
     const val REST_STOP = "workout_rest_stop"
     const val REST_START_MANUAL = "workout_rest_start_manual"
+    const val NOTE = "workout_note"
+    const val NOTE_ADD = "workout_note_add"
+    const val NOTE_FIELD = "workout_note_field"
+    const val NOTE_SAVE = "workout_note_save"
+    const val NOTE_CANCEL = "workout_note_cancel"
 }
 
 /** Stateful wrapper around [WorkoutScreen]. The session id comes from the navigation argument. */
@@ -138,6 +147,7 @@ fun WorkoutRoute(
         onRestAdjust = viewModel::adjustRest,
         onRestSkip = viewModel::skipRest,
         onRestFinishedShown = viewModel::acknowledgeRestFinished,
+        onSaveNote = { name, note -> viewModel.saveNote(name, note) },
     )
 }
 
@@ -156,8 +166,12 @@ fun WorkoutScreen(
     onRestAdjust: (deltaSeconds: Int) -> Unit = {},
     onRestSkip: () -> Unit = {},
     onRestFinishedShown: () -> Unit = {},
+    onSaveNote: (exerciseName: String, note: String) -> Unit = { _, _ -> },
 ) {
     var confirmFinish by remember { mutableStateOf(false) }
+    // Held here, not in the card: the card can leave the lazy list (e.g. after a rotation).
+    var noteExerciseId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var noteText by rememberSaveable { mutableStateOf("") }
     Scaffold(
         bottomBar = {
             RestBanner(restState, onRestAdjust, onRestSkip, onRestFinishedShown)
@@ -183,7 +197,18 @@ fun WorkoutScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(state.exercises, key = { it.exercise.id }) { ex ->
-                    ExerciseCard(ex, restState !is RestTimerState.Running, onSubmitSet, onEditSet, onCancelEdit, onStartRest)
+                    ExerciseCard(
+                        ui = ex,
+                        restIdle = restState !is RestTimerState.Running,
+                        onSubmitSet = onSubmitSet,
+                        onEditSet = onEditSet,
+                        onCancelEdit = onCancelEdit,
+                        onStartRest = onStartRest,
+                        onEditNote = {
+                            noteText = ex.exercise.notes.orEmpty()
+                            noteExerciseId = ex.exercise.id
+                        },
+                    )
                 }
                 item(key = "finish") {
                     Button(
@@ -199,6 +224,24 @@ fun WorkoutScreen(
             }
             WorkoutUiState.Loading -> Unit
         }
+    }
+
+    val noteExercise = (state as? WorkoutUiState.Ready)
+        ?.exercises?.firstOrNull { it.exercise.id == noteExerciseId }?.exercise
+    if (noteExercise != null) {
+        NoteDialog(
+            exerciseName = noteExercise.name,
+            text = noteText,
+            onTextChange = { noteText = it },
+            onSave = {
+                // Unchanged text is not saved, so the sheet note keeps following later imports.
+                if (noteText.trim() != noteExercise.notes.orEmpty().trim()) {
+                    onSaveNote(noteExercise.name, noteText)
+                }
+                noteExerciseId = null
+            },
+            onDismiss = { noteExerciseId = null },
+        )
     }
 
     if (confirmFinish && state is WorkoutUiState.Ready) {
@@ -259,6 +302,7 @@ private fun ExerciseCard(
     onEditSet: (Long, Int) -> Unit,
     onCancelEdit: (Long) -> Unit,
     onStartRest: (String) -> Unit,
+    onEditNote: () -> Unit,
 ) {
     val ex = ui.exercise
     Card(Modifier.fillMaxWidth().testTag(WorkoutTags.EXERCISE_CARD)) {
@@ -332,13 +376,7 @@ private fun ExerciseCard(
                     Text(stringResource(R.string.workout_rest_start_manual, formatRest(WorkoutViewModel.MANUAL_REST_SECONDS)))
                 }
             }
-            ex.notes?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            ExerciseNote(ex.notes, onEditNote)
             for (n in 1..ex.sets) {
                 val logged = ui.loggedSets.firstOrNull { it.setNumber == n }
                 when {
@@ -379,6 +417,74 @@ private fun ExerciseCard(
             }
         }
     }
+}
+
+/** The exercise note, tappable to edit it, or a button to add one. */
+@Composable
+private fun ExerciseNote(note: String?, onEdit: () -> Unit) {
+    if (note == null) {
+        TextButton(onClick = onEdit, modifier = Modifier.testTag(WorkoutTags.NOTE_ADD)) {
+            Text(stringResource(R.string.workout_note_add))
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onEdit)
+                .padding(vertical = 8.dp)
+                .testTag(WorkoutTags.NOTE),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                note,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                Icons.Filled.Edit,
+                contentDescription = stringResource(R.string.workout_note_edit),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoteDialog(
+    exerciseName: String,
+    text: String,
+    onTextChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(exerciseName) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = onTextChange,
+                supportingText = { Text(stringResource(R.string.workout_note_hint)) },
+                minLines = 3,
+                maxLines = 8,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth().testTag(WorkoutTags.NOTE_FIELD),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onSave, modifier = Modifier.testTag(WorkoutTags.NOTE_SAVE)) {
+                Text(stringResource(R.string.workout_note_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag(WorkoutTags.NOTE_CANCEL)) {
+                Text(stringResource(R.string.workout_note_cancel))
+            }
+        },
+    )
 }
 
 @Composable

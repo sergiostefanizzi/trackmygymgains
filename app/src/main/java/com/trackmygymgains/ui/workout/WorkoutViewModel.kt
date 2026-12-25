@@ -89,18 +89,20 @@ class WorkoutViewModel(
             emit(WorkoutUiState.NotFound)
             return@flow
         }
-        val day = planRepository.getDay(first.dayId)
-        val exercises = day?.exercises.orEmpty()
-        // Loaded once per exercise when the screen opens, not on every session update.
-        val history = exercises.associate { it.id to sessionRepository.lastPerformanceWithDate(it.name, sessionId) }
+        // Loaded once per exercise when the screen opens, not on every session or note update.
+        val history = planRepository.getDay(first.dayId)?.exercises.orEmpty().associate { it.id to sessionRepository.lastPerformanceWithDate(it.name, sessionId) }
         emitAll(
-            combine(sessionRepository.observeSession(sessionId), editing) { session, editMap ->
+            combine(
+                sessionRepository.observeSession(sessionId),
+                editing,
+                planRepository.observeDay(first.dayId),
+            ) { session, editMap, day ->
                 if (session == null) {
                     WorkoutUiState.NotFound
                 } else {
                     WorkoutUiState.Ready(
                         dayName = day?.name.orEmpty(),
-                        exercises = exercises.map { ex ->
+                        exercises = day?.exercises.orEmpty().map { ex ->
                             val logged = session.sets.filter { it.plannedExerciseId == ex.id }
                                 .sortedBy { it.setNumber }
                             val current = (1..ex.sets).firstOrNull { n -> logged.none { it.setNumber == n } }
@@ -157,6 +159,10 @@ class WorkoutViewModel(
         }
         restTimer.start(rest, exercise.name)
     }
+
+    /** Saves the note of the exercise for every day and plan; a blank [note] clears it. */
+    fun saveNote(exerciseName: String, note: String): Job =
+        viewModelScope.launch { planRepository.setExerciseNote(exerciseName, note) }
 
     /** Manual rest for jump-set exercises (no rest defined by the plan). */
     fun startManualRest(label: String) = restTimer.start(MANUAL_REST_SECONDS, label)

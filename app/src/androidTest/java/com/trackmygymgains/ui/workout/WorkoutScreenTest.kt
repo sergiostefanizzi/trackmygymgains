@@ -1,11 +1,16 @@
 package com.trackmygymgains.ui.workout
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -458,6 +463,121 @@ class WorkoutScreenTest {
         show(uiWithLast(listOf(8, 7, 8)))
 
         rule.onNodeWithTag(WorkoutTags.INCREMENT_5).assertDoesNotExist()
+    }
+
+    private val savedNotes = mutableListOf<Pair<String, String>>()
+
+    private var noteState by mutableStateOf<WorkoutUiState>(WorkoutUiState.Loading)
+
+    private fun showNotes(state: WorkoutUiState = ui()) {
+        noteState = state
+        rule.setContent {
+            TrackMyGymGainsTheme {
+                WorkoutScreen(
+                    state = noteState,
+                    onBack = {},
+                    onSaveNote = { name, note -> savedNotes += name to note },
+                )
+            }
+        }
+    }
+
+    private fun replaceNote(text: String) {
+        rule.onNodeWithTag(WorkoutTags.NOTE_FIELD).performTextClearance()
+        rule.onNodeWithTag(WorkoutTags.NOTE_FIELD).performTextInput(text)
+    }
+
+    @Test
+    fun tappingNoteOpensPrefilledDialogAndSaveCallsBack() {
+        showNotes()
+
+        rule.onNodeWithContentDescription("Modifica nota").assertIsDisplayed()
+        rule.onNodeWithTag(WorkoutTags.NOTE).performClick()
+        rule.onNodeWithTag(WorkoutTags.NOTE_FIELD).assertTextContains("NO ELASTICO")
+        rule.onNodeWithText("La nota vale per tutti i giorni con questo esercizio", useUnmergedTree = true)
+            .assertIsDisplayed()
+        replaceNote("CON ELASTICO")
+        rule.onNodeWithTag(WorkoutTags.NOTE_SAVE).performClick()
+
+        assertEquals(listOf("PULL UP" to "CON ELASTICO"), savedNotes)
+        rule.onNodeWithTag(WorkoutTags.NOTE_FIELD).assertDoesNotExist()
+    }
+
+    @Test
+    fun cancellingNoteDialogDoesNotCallBackAndDiscardsText() {
+        showNotes()
+
+        rule.onNodeWithTag(WorkoutTags.NOTE).performClick()
+        replaceNote("ALTRO")
+        rule.onNodeWithTag(WorkoutTags.NOTE_CANCEL).performClick()
+
+        rule.onNodeWithTag(WorkoutTags.NOTE_FIELD).assertDoesNotExist()
+        rule.onNodeWithTag(WorkoutTags.NOTE).performClick()
+        rule.onNodeWithTag(WorkoutTags.NOTE_FIELD).assertTextContains("NO ELASTICO")
+        assertEquals(emptyList<Pair<String, String>>(), savedNotes)
+    }
+
+    @Test
+    fun savingUnchangedNoteDoesNotCallBack() {
+        showNotes()
+
+        rule.onNodeWithTag(WorkoutTags.NOTE).performClick()
+        replaceNote("  NO ELASTICO ")
+        rule.onNodeWithTag(WorkoutTags.NOTE_SAVE).performClick()
+
+        rule.onNodeWithTag(WorkoutTags.NOTE_FIELD).assertDoesNotExist()
+        assertEquals(emptyList<Pair<String, String>>(), savedNotes)
+    }
+
+    @Test
+    fun exerciseWithoutNoteOffersToAddOne() {
+        showNotes(ui(exercise = exercise.copy(notes = null)))
+
+        rule.onNodeWithTag(WorkoutTags.NOTE).assertDoesNotExist()
+        rule.onNodeWithText("Aggiungi nota").performClick()
+        rule.onNodeWithTag(WorkoutTags.NOTE_FIELD).performTextInput("Gomiti stretti")
+        rule.onNodeWithTag(WorkoutTags.NOTE_SAVE).performClick()
+
+        assertEquals(listOf("PULL UP" to "Gomiti stretti"), savedNotes)
+    }
+
+    @Test
+    fun clearingNoteCallsBackWithBlank() {
+        showNotes()
+
+        rule.onNodeWithTag(WorkoutTags.NOTE).performClick()
+        rule.onNodeWithTag(WorkoutTags.NOTE_FIELD).performTextClearance()
+        rule.onNodeWithTag(WorkoutTags.NOTE_SAVE).performClick()
+
+        assertEquals(listOf("PULL UP" to ""), savedNotes)
+    }
+
+    @Test
+    fun typedSetValuesSurviveNoteChange() {
+        showNotes(ui(exercise = exercise.copy(notes = null)))
+        rule.onNodeWithTag(WorkoutTags.LOAD_FIELD).performTextInput("72,5")
+        rule.onNodeWithTag(WorkoutTags.REPS_FIELD).performTextInput("6")
+
+        for (note in listOf("Prima", "Seconda", null)) {
+            rule.runOnIdle { noteState = ui(exercise = exercise.copy(notes = note)) }
+
+            rule.onNodeWithTag(WorkoutTags.LOAD_FIELD).assertTextContains("72,5")
+            rule.onNodeWithTag(WorkoutTags.REPS_FIELD).assertTextContains("6")
+        }
+    }
+
+    @Test
+    fun noteDialogAndTextSurviveStateRestoration() {
+        val restoration = StateRestorationTester(rule)
+        restoration.setContent {
+            TrackMyGymGainsTheme { WorkoutScreen(state = ui(), onBack = {}) }
+        }
+        rule.onNodeWithTag(WorkoutTags.NOTE).performClick()
+        replaceNote("BOZZA")
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        rule.onNodeWithTag(WorkoutTags.NOTE_FIELD).assertTextContains("BOZZA")
     }
 
     @Test

@@ -84,6 +84,11 @@
     <string name="workout_error_load_range">Massimo 1000 kg</string>
     <string name="workout_error_reps_range">Da 1 a 999 ripetizioni</string>
     <string name="workout_not_found">Allenamento non trovato</string>
+    <string name="workout_note_add">Aggiungi nota</string>
+    <string name="workout_note_edit">Modifica nota</string>
+    <string name="workout_note_hint">La nota vale per tutti i giorni con questo esercizio</string>
+    <string name="workout_note_save">Salva</string>
+    <string name="workout_note_cancel">Annulla</string>
     <string name="workout_rest_start_manual">Avvia recupero %1$s</string>
     <string name="workout_rest_finished">Recupero terminato</string>
     <string name="workout_rest_minus">−15 s</string>
