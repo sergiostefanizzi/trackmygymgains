@@ -58,14 +58,14 @@ object DayDetailTags {
 
 /**
  * Stateful wrapper around [DayDetailScreen]. The day id comes from the navigation argument.
- * Exercises are read-only while [onEditExercise] is null.
+ * Tapping an exercise opens its editor in a bottom sheet.
  */
 @Composable
 fun DayDetailRoute(
     onBack: () -> Unit,
     onOpenWorkout: (sessionId: Long) -> Unit,
-    onEditExercise: ((exerciseId: Long) -> Unit)? = null,
     viewModel: DayDetailViewModel = viewModel(factory = DayDetailViewModel.Factory),
+    editor: EditExerciseViewModel = viewModel(factory = EditExerciseViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) {
@@ -75,11 +75,19 @@ fun DayDetailRoute(
         state = state,
         onBack = onBack,
         onStart = viewModel::startWorkout,
-        onEditExercise = onEditExercise,
+        onEditExercise = { exerciseId ->
+            (state as? DayDetailUiState.Ready)?.exercises
+                ?.firstOrNull { it.exercise.id == exerciseId }
+                ?.let { editor.open(it.exercise) }
+        },
     )
+    EditExerciseSheet(editor)
 }
 
-/** Stateless detail of a plan day, with the button that starts its workout fixed at the bottom. */
+/**
+ * Stateless detail of a plan day, with the button that starts its workout fixed at the bottom.
+ * Exercises are read-only while [onEditExercise] is null.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DayDetailScreen(

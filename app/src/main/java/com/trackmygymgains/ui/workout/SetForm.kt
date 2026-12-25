@@ -7,12 +7,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -41,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.trackmygymgains.R
 import com.trackmygymgains.data.model.SetOutcome
+import com.trackmygymgains.ui.common.ValueStepper
 
 /** Opacity of the suggested values: lighter than typed text but still readable (see the contrast test). */
 internal const val SUGGESTION_ALPHA = 0.8f
@@ -221,36 +220,17 @@ private fun OutcomeSelector(isBuffer: Boolean, onChange: (Boolean) -> Unit) {
 
 @Composable
 private fun RirStepper(rir: Int, onChange: (Int) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    ) {
-        Text(stringResource(R.string.workout_rir_label), style = MaterialTheme.typography.titleMedium)
-        FilledTonalIconButton(
-            onClick = { onChange((rir - 1).coerceAtLeast(0)) },
-            enabled = rir > 0,
-            modifier = Modifier.size(48.dp).testTag(WorkoutTags.RIR_MINUS),
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_remove),
-                contentDescription = stringResource(R.string.workout_rir_decrease),
-            )
-        }
-        Text(
-            rir.toString(),
-            style = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center),
-            modifier = Modifier.widthIn(min = 56.dp).testTag(WorkoutTags.RIR_VALUE),
-        )
-        FilledTonalIconButton(
-            onClick = { onChange((rir + 1).coerceAtMost(SetInput.MAX_RIR)) },
-            enabled = rir < SetInput.MAX_RIR,
-            modifier = Modifier.size(48.dp).testTag(WorkoutTags.RIR_PLUS),
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_add),
-                contentDescription = stringResource(R.string.workout_rir_increase),
-            )
-        }
-    }
+    ValueStepper(
+        label = stringResource(R.string.workout_rir_label),
+        value = rir,
+        onDecrease = { onChange((rir - 1).coerceAtLeast(0)) },
+        onIncrease = { onChange((rir + 1).coerceAtMost(SetInput.MAX_RIR)) },
+        canDecrease = rir > 0,
+        canIncrease = rir < SetInput.MAX_RIR,
+        decreaseDescription = stringResource(R.string.workout_rir_decrease),
+        increaseDescription = stringResource(R.string.workout_rir_increase),
+        decreaseTag = WorkoutTags.RIR_MINUS,
+        increaseTag = WorkoutTags.RIR_PLUS,
+        valueTag = WorkoutTags.RIR_VALUE,
+    )
 }

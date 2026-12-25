@@ -34,6 +34,7 @@ import com.trackmygymgains.testing.InMemoryContainerRule
 import com.trackmygymgains.testing.REFERENCE_SHEET_NAME
 import com.trackmygymgains.testing.referencePlanExpected
 import com.trackmygymgains.ui.day.DayDetailTags
+import com.trackmygymgains.ui.day.EditExerciseTags
 import com.trackmygymgains.ui.history.HistoryTags
 import com.trackmygymgains.ui.home.HomeTags
 import com.trackmygymgains.ui.importplan.ImportTags
@@ -229,6 +230,30 @@ class MainActivityWithPlanTest {
 
         waitForTag(HistoryTags.CARD)
         composeRule.onNodeWithTag(HistoryTags.CARD).assertIsDisplayed()
+    }
+
+    @Test
+    fun editingSetsAfterAWorkoutKeepsTheHistoryTotal() {
+        startFromPlan()
+        logSet("80", "8")
+        waitForText("80 kg × 8")
+        finishAndLeaveSummary()
+
+        openSection(BottomBarTags.PLAN)
+        composeRule.onNodeWithText(dayTitle, useUnmergedTree = true).performClick()
+        waitForTag(DayDetailTags.START)
+        composeRule.onAllNodes(hasTestTag(DayDetailTags.EXERCISE_CARD)).onFirst().performClick()
+        waitForTag(EditExerciseTags.SHEET)
+        composeRule.onNodeWithTag(EditExerciseTags.SETS_PLUS).performScrollTo().performClick()
+        composeRule.onNodeWithTag(EditExerciseTags.SAVE).performScrollTo().performClick()
+        waitForText(context.resources.getString(R.string.workout_day_counts,
+            context.resources.getQuantityString(R.plurals.exercises_count, firstDay.exercises.size, firstDay.exercises.size),
+            context.getString(R.string.exercise_sets_only, totalSets + 1),
+        ))
+
+        openSection(BottomBarTags.HISTORY)
+        waitForTag(HistoryTags.CARD)
+        composeRule.onNodeWithText("1/$totalSets serie").assertIsDisplayed()
     }
 
     @Test

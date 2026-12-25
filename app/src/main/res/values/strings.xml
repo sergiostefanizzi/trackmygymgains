@@ -139,6 +139,17 @@
     <string name="day_note">Nota</string>
     <string name="day_edit_exercise">Modifica esercizio</string>
 
+    <!-- Exercise editor -->
+    <string name="edit_sets_decrease">Diminuisci serie</string>
+    <string name="edit_sets_increase">Aumenta serie</string>
+    <string name="edit_sets_floor">Hai già registrato %1$d serie nell\'allenamento in corso</string>
+    <string name="edit_note_label">Note</string>
+    <string name="edit_note_helper">La nota vale per questo esercizio in tutti i giorni</string>
+    <string name="edit_save">Salva</string>
+    <string name="edit_cancel">Annulla</string>
+    <string name="edit_error_sets">Le serie devono essere tra %1$d e %2$d</string>
+    <string name="edit_error_too_long">Massimo %1$d caratteri</string>
+
     <!-- Summary -->
     <string name="summary_title">Riepilogo allenamento</string>
     <string name="summary_not_found">Riepilogo non disponibile</string>

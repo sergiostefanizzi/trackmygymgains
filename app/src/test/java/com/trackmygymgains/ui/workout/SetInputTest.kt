@@ -91,6 +91,20 @@ class SetInputTest {
         assertEquals(10, SetInput.defaultRir("15"))
     }
 
+    @Test
+    fun freeTextTargetsFromTheEditorNeverFail() {
+        val huge = "99999999999999999999"
+        for (text in listOf("", "  ", "MAX", "-", "6-", "abc 6-8", huge, "$huge-$huge", "6-$huge", "\n", "\u00BD")) {
+            SetInput.defaultRir(text)
+            SetInput.repsUpperBound(text)
+        }
+        assertEquals(SetInput.DEFAULT_RIR, SetInput.defaultRir(huge))
+        assertEquals(SetInput.MAX_RIR, SetInput.defaultRir("999999999"))
+        assertNull(SetInput.repsUpperBound(huge))
+        assertNull(SetInput.repsUpperBound("6-$huge"))
+        assertEquals(999999999, SetInput.repsUpperBound("999999999"))
+    }
+
     private val exercise = PlannedExercise(1, 0, "PULL UP", 3, "4-6", "1-2", 180, null)
 
     private fun set(n: Int, load: Double, reps: Int, outcome: SetOutcome, rir: Int?) =
