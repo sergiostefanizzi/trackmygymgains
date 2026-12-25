@@ -312,7 +312,8 @@ class MainActivityWithPlanTest {
         composeRule.onNodeWithTag(WorkoutTags.FINISH_CONFIRM).performClick()
 
         waitForText(context.getString(R.string.summary_title))
-        composeRule.onNodeWithText("1/$totalSets serie").assertIsDisplayed()
+        // The summary header shows "Serie" above the total of the whole workout.
+        composeRule.onNodeWithTag(SummaryTags.SETS_TOTAL).assert(hasText("1/$totalSets"))
         // Summary list: header, one card per exercise, then the button.
         composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(firstDay.exercises.size + 1)
         composeRule.onNodeWithTag(SummaryTags.HOME).performClick()

@@ -11,13 +11,17 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -111,7 +115,7 @@ internal fun AppBottomBar(navController: NavController, workoutOpen: Boolean) {
                         Icon(iconPainter, contentDescription = null)
                     }
                 },
-                label = { Text(stringResource(section.label)) },
+                label = { SectionLabel(section) },
                 alwaysShowLabel = true,
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -127,3 +131,15 @@ internal fun AppBottomBar(navController: NavController, workoutOpen: Boolean) {
         }
     }
 }
+
+/** One line: the four labels share the width, so very large fonts would split the words. */
+@Composable
+private fun SectionLabel(section: Section) {
+    val density = LocalDensity.current
+    val capped = Density(density.density, density.fontScale.coerceAtMost(MAX_LABEL_FONT_SCALE))
+    CompositionLocalProvider(LocalDensity provides capped) {
+        Text(stringResource(section.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private const val MAX_LABEL_FONT_SCALE = 1.2f
