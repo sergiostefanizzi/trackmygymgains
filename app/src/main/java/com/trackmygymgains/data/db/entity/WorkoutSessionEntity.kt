@@ -34,4 +34,6 @@ data class WorkoutSessionEntity(
     val endedAt: Long?,
     /** True for sessions created from the history stored in the imported plan sheet. */
     @ColumnInfo(defaultValue = "0") val imported: Boolean = false,
+    /** Total sets planned by the day when the workout was done; null when not recorded. */
+    val plannedSets: Int? = null,
 )

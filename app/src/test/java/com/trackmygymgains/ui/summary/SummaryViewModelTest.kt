@@ -98,4 +98,29 @@ class SummaryViewModelTest {
         assertEquals(SummaryUiState.NotFound, SummaryViewModel(open, SessionRepository(db), plans).state.first { it !is SummaryUiState.Loading })
         assertEquals(SummaryUiState.NotFound, SummaryViewModel(999, SessionRepository(db), plans).state.first { it !is SummaryUiState.Loading })
     }
+
+    private suspend fun summary(sessionId: Long): SummaryUiState.Ready =
+        SummaryViewModel(sessionId, SessionRepository(db), plans).state
+            .first { it is SummaryUiState.Ready } as SummaryUiState.Ready
+
+    @Test
+    fun plannedSetsStayAsRecordedWhenThePlanIsEdited() = runTest {
+        val sessions = SessionRepository(db)
+        val sessionId = sessions.startSession(dayId)
+        sessions.finishSession(sessionId)
+
+        plans.updateExercise(exercises.first().id, exercises.first().sets + 2, "8", "1")
+
+        assertEquals(exercises.sumOf { it.sets }, summary(sessionId).plannedSets)
+    }
+
+    @Test
+    fun sessionWithoutRecordedTotalUsesTheCurrentOne() = runTest {
+        val sessions = SessionRepository(db)
+        val sessionId = sessions.startSession(dayId)
+        sessions.finishSession(sessionId)
+        db.openHelper.writableDatabase.execSQL("UPDATE workout_session SET plannedSets = NULL")
+
+        assertEquals(exercises.sumOf { it.sets }, summary(sessionId).plannedSets)
+    }
 }

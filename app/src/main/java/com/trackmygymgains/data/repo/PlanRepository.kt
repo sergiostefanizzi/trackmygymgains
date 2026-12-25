@@ -22,6 +22,16 @@ import java.time.ZoneId
 /** Outcome of [PlanRepository.importPlan]. */
 data class ImportResult(val planId: Long, val importedSessions: Int, val skippedDuplicates: Int)
 
+/** Outcome of [PlanRepository.updateExercise]. */
+sealed interface UpdateExerciseResult {
+    data object Updated : UpdateExerciseResult
+
+    /** Nothing changed: the open session already logged set [minSets] of the exercise. */
+    data class BelowLoggedSets(val minSets: Int) : UpdateExerciseResult
+
+    data object NotFound : UpdateExerciseResult
+}
+
 class PlanRepository(
     private val db: AppDatabase,
     private val clock: Clock = Clock.systemUTC(),
@@ -97,6 +107,7 @@ class PlanRepository(
                     startedAt = startedAt,
                     endedAt = startedAt,
                     imported = true,
+                    plannedSets = parsed.days[h.dayIndex].exercises.sumOf { it.sets },
                 ),
             )
             for (ex in h.exercises) {
@@ -124,6 +135,39 @@ class PlanRepository(
             imported++
         }
         return ImportResult(planId, imported, skipped)
+    }
+
+    /**
+     * Changes the targets of one planned exercise, in one transaction. Blank targets become null.
+     * Before the change, finished sessions of its day without a recorded planned total get the current one,
+     * so past workouts keep it. Exercises with the same name on other days are not touched.
+     *
+     * Throws [IllegalArgumentException] when [sets] is outside [MIN_SETS]..[MAX_SETS] or a trimmed target is
+     * longer than [MAX_TARGET_LENGTH].
+     */
+    suspend fun updateExercise(
+        exerciseId: Long,
+        sets: Int,
+        targetReps: String?,
+        targetRir: String?,
+    ): UpdateExerciseResult {
+        require(sets in MIN_SETS..MAX_SETS) { "sets must be in $MIN_SETS..$MAX_SETS, was $sets" }
+        val reps = cleanTarget(targetReps)
+        val rir = cleanTarget(targetRir)
+        return db.withTransaction {
+            val exercise = dao.findExercise(exerciseId) ?: return@withTransaction UpdateExerciseResult.NotFound
+            val floor = sessionDao.loggedSetFloor(exerciseId)
+            if (sets < floor) return@withTransaction UpdateExerciseResult.BelowLoggedSets(floor)
+            sessionDao.freezePlannedSets(exercise.dayId)
+            dao.updateExerciseTargets(exerciseId, sets, reps, rir)
+            UpdateExerciseResult.Updated
+        }
+    }
+
+    private fun cleanTarget(value: String?): String? {
+        val text = value?.trim().orEmpty()
+        require(text.length <= MAX_TARGET_LENGTH) { "target must be at most $MAX_TARGET_LENGTH characters" }
+        return text.ifEmpty { null }
     }
 
     /**
@@ -178,4 +222,12 @@ class PlanRepository(
             )
         },
     )
+
+    companion object {
+        const val MIN_SETS = 1
+        const val MAX_SETS = 20
+
+        /** Maximum length of a rep or RIR target. */
+        const val MAX_TARGET_LENGTH = 30
+    }
 }

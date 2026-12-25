@@ -1,5 +1,6 @@
 package com.trackmygymgains.data.repo
 
+import com.trackmygymgains.data.model.SetOutcome
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -239,5 +240,166 @@ class PlanRepositoryTest {
         assertEquals(1, countRows("workout_plan"))
         assertEquals(referencePlanExpected.size, countRows("workout_day"))
         assertEquals(referencePlanExpected.sumOf { it.exercises.size }, countRows("planned_exercise"))
+    }
+
+    private fun twoDays() = sheet(
+        ParsedDay(
+            "A",
+            listOf(
+                ParsedExercise("SQUAT", 3, "8", "1-2", 120, "sheet"),
+                ParsedExercise("PULL UP", 2, "4-6", "1", null, null),
+            ),
+        ),
+        ParsedDay("B", listOf(ParsedExercise("SQUAT", 4, "5", "2", 180, "other"))),
+    )
+
+    private suspend fun importTwoDays(): WorkoutPlan {
+        repo.importPlan(twoDays(), sourceFileName = null)
+        return repo.getActivePlan()!!
+    }
+
+    private fun sessions() = SessionRepository(db, Clock.fixed(fixedInstant, ZoneOffset.UTC))
+
+    private suspend fun finished(dayId: Long): Long {
+        val id = sessions().startSession(dayId)
+        sessions().finishSession(id)
+        return id
+    }
+
+    /** A session saved before planned totals were recorded. */
+    private fun forgetPlannedSets(sessionId: Long) {
+        db.openHelper.writableDatabase.execSQL("UPDATE workout_session SET plannedSets = NULL WHERE id = $sessionId")
+    }
+
+    private suspend fun plannedSetsOf(sessionId: Long): Int? = sessions().observeSession(sessionId).first()!!.plannedSets
+
+    @Test
+    fun updateExerciseChangesOnlyTheTargetsOfThatRow() = runTest {
+        val before = importTwoDays()
+        val squat = before.days[0].exercises[0]
+
+        val result = repo.updateExercise(squat.id, 5, "  6-8 ", " 0 ")
+
+        assertEquals(UpdateExerciseResult.Updated, result)
+        val after = repo.getActivePlan()!!
+        assertEquals(squat.copy(sets = 5, targetReps = "6-8", targetRir = "0"), after.days[0].exercises[0])
+        assertEquals(before.days[0].exercises[1], after.days[0].exercises[1])
+        // Same name on another day.
+        assertEquals(before.days[1], after.days[1])
+    }
+
+    @Test
+    fun updateExerciseTurnsBlankTargetsIntoNull() = runTest {
+        val squat = importTwoDays().days[0].exercises[0]
+
+        repo.updateExercise(squat.id, 3, "   ", null)
+
+        val after = repo.getActivePlan()!!.days[0].exercises[0]
+        assertNull(after.targetReps)
+        assertNull(after.targetRir)
+    }
+
+    @Test
+    fun updateExerciseValidatesRanges() = runTest {
+        val plan = importTwoDays()
+        val id = plan.days[0].exercises[0].id
+        val longest = "x".repeat(PlanRepository.MAX_TARGET_LENGTH)
+
+        assertTrue(runCatching { repo.updateExercise(id, 0, "8", "1") }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { repo.updateExercise(id, 21, "8", "1") }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { repo.updateExercise(id, 3, longest + "x", "1") }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { repo.updateExercise(id, 3, "8", longest + "x") }.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(plan, repo.getActivePlan())
+
+        assertEquals(UpdateExerciseResult.Updated, repo.updateExercise(id, PlanRepository.MIN_SETS, " $longest ", "1"))
+        assertEquals(UpdateExerciseResult.Updated, repo.updateExercise(id, PlanRepository.MAX_SETS, "8", longest))
+    }
+
+    @Test
+    fun updateExerciseReportsUnknownId() = runTest {
+        importTwoDays()
+
+        assertEquals(UpdateExerciseResult.NotFound, repo.updateExercise(9999, 3, "8", "1"))
+    }
+
+    @Test
+    fun editFreezesTheOldTotalOfFinishedSessionsOfThatDayOnly() = runTest {
+        val plan = importTwoDays()
+        val (dayA, dayB) = plan.days
+        val legacy = finished(dayA.id).also(::forgetPlannedSets)
+        val recorded = finished(dayA.id)
+        db.openHelper.writableDatabase.execSQL("UPDATE workout_session SET plannedSets = 99 WHERE id = $recorded")
+        val otherDay = finished(dayB.id).also(::forgetPlannedSets)
+        val open = sessions().startSession(dayA.id)
+
+        repo.updateExercise(dayA.exercises[0].id, 10, "8", "1")
+
+        assertEquals(5, plannedSetsOf(legacy))
+        assertEquals(99, plannedSetsOf(recorded))
+        assertNull(plannedSetsOf(otherDay))
+        assertNull(plannedSetsOf(open))
+    }
+
+    @Test
+    fun secondEditKeepsTheFirstFrozenTotal() = runTest {
+        val day = importTwoDays().days[0]
+        val legacy = finished(day.id).also(::forgetPlannedSets)
+
+        repo.updateExercise(day.exercises[0].id, 6, "8", "1")
+        repo.updateExercise(day.exercises[1].id, 7, "8", "1")
+
+        assertEquals(5, plannedSetsOf(legacy))
+    }
+
+    @Test
+    fun setsCannotGoBelowTheSetsLoggedInTheOpenSession() = runTest {
+        val plan = importTwoDays()
+        val day = plan.days[0]
+        val squat = day.exercises[0]
+        val legacy = finished(day.id).also(::forgetPlannedSets)
+        val open = sessions().startSession(day.id)
+        sessions().logSet(open, squat.id, 2, 50.0, 8, SetOutcome.BUFFER, 1)
+
+        assertEquals(UpdateExerciseResult.BelowLoggedSets(2), repo.updateExercise(squat.id, 1, "9", "0"))
+        // Nothing was written.
+        assertEquals(plan, repo.getActivePlan())
+        assertNull(plannedSetsOf(legacy))
+
+        assertEquals(UpdateExerciseResult.Updated, repo.updateExercise(squat.id, 2, "8", "1"))
+        // Exercises without logged sets are not limited.
+        assertEquals(UpdateExerciseResult.Updated, repo.updateExercise(day.exercises[1].id, 1, "8", "1"))
+    }
+
+    @Test
+    fun openSessionOfAnotherDayDoesNotLimit() = runTest {
+        val (dayA, dayB) = importTwoDays().days
+        val open = sessions().startSession(dayB.id)
+        sessions().logSet(open, dayB.exercises[0].id, 3, 50.0, 8, SetOutcome.BUFFER, 1)
+
+        assertEquals(UpdateExerciseResult.Updated, repo.updateExercise(dayA.exercises[0].id, 1, "8", "1"))
+    }
+
+    @Test
+    fun finishedSessionsDoNotLimit() = runTest {
+        val day = importTwoDays().days[0]
+        val id = sessions().startSession(day.id)
+        sessions().logSet(id, day.exercises[0].id, 3, 50.0, 8, SetOutcome.BUFFER, 1)
+        sessions().finishSession(id)
+
+        assertEquals(UpdateExerciseResult.Updated, repo.updateExercise(day.exercises[0].id, 1, "8", "1"))
+    }
+
+    @Test
+    fun newImportReplacesEditedTargetsAndKeepsCustomNotes() = runTest {
+        val squat = importTwoDays().days[0].exercises[0]
+        repo.updateExercise(squat.id, 6, "10", "0")
+        repo.setExerciseNote("SQUAT", "mine")
+
+        val after = importTwoDays().days[0].exercises[0]
+
+        assertEquals(3, after.sets)
+        assertEquals("8", after.targetReps)
+        assertEquals("1-2", after.targetRir)
+        assertEquals("mine", after.notes)
     }
 }

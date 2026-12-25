@@ -16,8 +16,8 @@ android {
         applicationId = "com.trackmygymgains"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.5.0"
+        versionCode = 14
+        versionName = "0.5.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

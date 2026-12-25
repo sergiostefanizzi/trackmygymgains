@@ -249,4 +249,12 @@ class HistoryImportTest {
             it.moveToFirst()
             it.getInt(0)
         }
+
+    @Test
+    fun importedSessionsStoreThePlannedSetsOfTheirDay() = runTest {
+        plans.importPlan(plan(sampleHistory()), "a.xlsx")
+
+        // Newest first: FULL BODY 2 (3 sets), then FULL BODY 1 (3 + 3).
+        assertEquals(listOf<Int?>(3, 6), sessions.observeFinishedSessions().first().map { it.plannedSets })
+    }
 }

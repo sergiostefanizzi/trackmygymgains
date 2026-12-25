@@ -423,4 +423,51 @@ class SessionRepositoryTest {
         sessions.logSet(sessionId, plan.exerciseId("PULL UP"), 1, 40.0, 5, SetOutcome.BUFFER, 2)
         assertTrue(sessions.lastPerformance("PULL UP").isEmpty())
     }
+
+    @Test
+    fun finishStoresThePlannedSetsOfTheDay() = runTest {
+        val plan = importReference()
+        val day = plan.days[1]
+        val id = sessions.startSession(day.id)
+        assertNull(sessions.getOpenSession()!!.plannedSets)
+
+        sessions.finishSession(id)
+
+        val total = day.exercises.sumOf { it.sets }
+        assertEquals(total, sessions.observeSession(id).first()!!.plannedSets)
+
+        // Finishing again after an edit keeps the recorded total.
+        plans.updateExercise(day.exercises[0].id, day.exercises[0].sets + 2, "8", "1")
+        sessions.finishSession(id)
+        assertEquals(total, sessions.observeSession(id).first()!!.plannedSets)
+    }
+
+    @Test
+    fun finishAfterAnEditStoresTheNewTotal() = runTest {
+        val day = importReference().days[0]
+        val id = sessions.startSession(day.id)
+
+        plans.updateExercise(day.exercises[0].id, day.exercises[0].sets + 2, "8", "1")
+        sessions.finishSession(id)
+
+        assertEquals(day.exercises.sumOf { it.sets } + 2, sessions.observeSession(id).first()!!.plannedSets)
+    }
+
+    @Test
+    fun loggedSetFloorFollowsTheOpenSession() = runTest {
+        val plan = importReference()
+        val pullUp = plan.exerciseId("PULL UP")
+        assertEquals(0, sessions.observeLoggedSetFloor(pullUp).first())
+
+        val id = sessions.startSession(plan.days[0].id)
+        assertEquals(0, sessions.observeLoggedSetFloor(pullUp).first())
+        sessions.logSet(id, pullUp, 1, 30.0, 8, SetOutcome.BUFFER, 3)
+        val third = sessions.logSet(id, pullUp, 3, 30.0, 8, SetOutcome.BUFFER, 3)
+        assertEquals(3, sessions.observeLoggedSetFloor(pullUp).first())
+        sessions.deleteSet(third)
+        assertEquals(1, sessions.observeLoggedSetFloor(pullUp).first())
+
+        sessions.finishSession(id)
+        assertEquals(0, sessions.observeLoggedSetFloor(pullUp).first())
+    }
 }

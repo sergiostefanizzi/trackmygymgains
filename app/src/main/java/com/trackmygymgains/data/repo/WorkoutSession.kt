@@ -13,6 +13,8 @@ data class WorkoutSession(
     val imported: Boolean = false,
     /** plannedExerciseId to the free-text feedback of that exercise. */
     val notes: Map<Long, String> = emptyMap(),
+    /** Total sets planned by the day when the workout was done; null when not recorded (open or older sessions). */
+    val plannedSets: Int? = null,
 )
 
 data class LoggedSet(

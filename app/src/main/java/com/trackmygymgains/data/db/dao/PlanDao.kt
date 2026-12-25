@@ -24,6 +24,12 @@ interface PlanDao {
     @Insert
     suspend fun insertExercises(exercises: List<PlannedExerciseEntity>): List<Long>
 
+    @Query("SELECT * FROM planned_exercise WHERE id = :id")
+    suspend fun findExercise(id: Long): PlannedExerciseEntity?
+
+    @Query("UPDATE planned_exercise SET sets = :sets, targetReps = :targetReps, targetRir = :targetRir WHERE id = :id")
+    suspend fun updateExerciseTargets(id: Long, sets: Int, targetReps: String?, targetRir: String?)
+
     @Query("UPDATE workout_plan SET isActive = 0")
     suspend fun deactivateAll()
 

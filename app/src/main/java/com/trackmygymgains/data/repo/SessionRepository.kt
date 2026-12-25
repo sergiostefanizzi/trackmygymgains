@@ -7,6 +7,7 @@ import com.trackmygymgains.data.db.entity.WorkoutSessionEntity
 import com.trackmygymgains.data.db.relation.SessionWithSets
 import com.trackmygymgains.data.model.SetOutcome
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 
@@ -83,7 +84,17 @@ class SessionRepository(
 
     suspend fun deleteSet(setId: Long) = dao.deleteSet(setId)
 
-    /** Marks the session as ended now. No-op if it is already finished. */
+    /**
+     * Lowest number of sets the exercise can be edited to: the highest set number logged for it in the open
+     * session, 0 without an open session or logged sets.
+     */
+    fun observeLoggedSetFloor(exerciseId: Long): Flow<Int> =
+        dao.observeLoggedSetFloor(exerciseId).distinctUntilChanged()
+
+    /**
+     * Marks the session as ended now and records the sets its day plans at this moment.
+     * No-op if it is already finished.
+     */
     suspend fun finishSession(sessionId: Long) = db.withTransaction {
         val session = dao.findSession(sessionId) ?: throw IllegalArgumentException("Unknown session $sessionId")
         if (session.endedAt == null) {
@@ -148,6 +159,7 @@ class SessionRepository(
         endedAt = session.endedAt,
         sets = sets.sortedWith(compareBy({ it.plannedExerciseId }, { it.setNumber })).map { it.toDomain() },
         imported = session.imported,
+        plannedSets = session.plannedSets,
         notes = notes.associate { it.plannedExerciseId to it.note },
     )
 

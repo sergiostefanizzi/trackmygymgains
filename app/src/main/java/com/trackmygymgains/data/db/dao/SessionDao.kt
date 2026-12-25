@@ -27,8 +27,45 @@ interface SessionDao {
     @Query("SELECT COUNT(*) FROM workout_session WHERE endedAt IS NULL")
     suspend fun countOpenSessions(): Int
 
-    @Query("UPDATE workout_session SET endedAt = :endedAt WHERE id = :id")
+    /** Ends the session, storing the current total of planned sets of its day. */
+    @Query(
+        """
+        UPDATE workout_session SET endedAt = :endedAt,
+            plannedSets = (SELECT SUM(pe.sets) FROM planned_exercise pe WHERE pe.dayId = workout_session.dayId)
+        WHERE id = :id
+        """,
+    )
     suspend fun markEnded(id: Long, endedAt: Long)
+
+    /** Stores the current total of planned sets of [dayId] in its finished sessions that have none. */
+    @Query(
+        """
+        UPDATE workout_session
+        SET plannedSets = (SELECT SUM(sets) FROM planned_exercise WHERE dayId = :dayId)
+        WHERE dayId = :dayId AND endedAt IS NOT NULL AND plannedSets IS NULL
+        """,
+    )
+    suspend fun freezePlannedSets(dayId: Long)
+
+    /** Highest set number logged for the exercise in the open session, 0 if none. */
+    @Query(
+        """
+        SELECT COALESCE(MAX(sl.setNumber), 0) FROM set_log sl
+        JOIN workout_session ws ON ws.id = sl.sessionId
+        WHERE ws.endedAt IS NULL AND sl.plannedExerciseId = :plannedExerciseId
+        """,
+    )
+    suspend fun loggedSetFloor(plannedExerciseId: Long): Int
+
+    /** Like [loggedSetFloor], emitting again on every change. */
+    @Query(
+        """
+        SELECT COALESCE(MAX(sl.setNumber), 0) FROM set_log sl
+        JOIN workout_session ws ON ws.id = sl.sessionId
+        WHERE ws.endedAt IS NULL AND sl.plannedExerciseId = :plannedExerciseId
+        """,
+    )
+    fun observeLoggedSetFloor(plannedExerciseId: Long): Flow<Int>
 
     @Query("DELETE FROM workout_session WHERE id = :id")
     suspend fun deleteSession(id: Long)

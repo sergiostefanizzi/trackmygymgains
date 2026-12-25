@@ -396,4 +396,85 @@ class WorkoutViewModelTest {
 
         assertEquals("40", ui.currentForm!!.suggestedLoad)
     }
+
+    private suspend fun edit(ex: PlannedExercise, sets: Int, targetRir: String? = ex.targetRir) {
+        plans.updateExercise(ex.id, sets, ex.targetReps, targetRir)
+    }
+
+    @Test
+    fun growingSetsDuringTheWorkoutReopensTheExercise() = runTest {
+        val vm = WorkoutViewModel(sessions.startSession(dayId), sessions, plans, newTimer())
+        val ex = exercises.first()
+        (1..ex.sets).forEach { vm.completeSet(ex.id, it, 50.0, 8, SetOutcome.BUFFER, 1).join() }
+        val before = ready(vm) { it.exercises.first().currentSet == null }
+
+        edit(ex, ex.sets + 1)
+        val after = ready(vm) { it.exercises.first().exercise.sets == ex.sets + 1 }
+
+        assertEquals(ex.sets + 1, after.exercises.first().currentSet)
+        assertEquals("50", after.exercises.first().currentForm!!.suggestedLoad)
+        assertEquals(before.plannedSets + 1, after.plannedSets)
+        assertEquals(before.doneSets, after.doneSets)
+    }
+
+    @Test
+    fun shrinkingSetsToTheLoggedOnesCompletesTheExercise() = runTest {
+        val vm = WorkoutViewModel(sessions.startSession(dayId), sessions, plans, newTimer())
+        val ex = exercises.first()
+        vm.completeSet(ex.id, 1, 50.0, 8, SetOutcome.BUFFER, 1).join()
+        val before = ready(vm) { it.exercises.first().loggedSets.size == 1 }
+
+        edit(ex, 1)
+        val after = ready(vm) { it.exercises.first().exercise.sets == 1 }
+
+        assertNull(after.exercises.first().currentSet)
+        assertNull(after.exercises.first().currentForm)
+        assertEquals(before.plannedSets - (ex.sets - 1), after.plannedSets)
+    }
+
+    @Test
+    fun editingTargetRirUpdatesTheFormOfAnExerciseWithoutSets() = runTest {
+        val vm = WorkoutViewModel(sessions.startSession(dayId), sessions, plans, newTimer())
+        val ex = exercises.first()
+        ready(vm)
+
+        edit(ex, ex.sets, targetRir = "3")
+
+        val after = ready(vm) { it.exercises.first().exercise.targetRir == "3" }
+        assertEquals(3, after.exercises.first().currentForm!!.rir)
+    }
+
+    @Test
+    fun increaseSuggestionFollowsTheEditedSets() = runTest {
+        val ex = exercises.first { SetInput.repsUpperBound(it.targetReps) != null }
+        val bound = SetInput.repsUpperBound(ex.targetReps)!!
+        finishedSession(ex, List(ex.sets) { bound }, 40.0)
+        val vm = WorkoutViewModel(sessions.startSession(dayId), sessions, plans, newTimer())
+        fun WorkoutUiState.Ready.ui() = exercises.first { it.exercise.id == ex.id }
+        assertTrue(ready(vm).ui().suggestIncrease)
+
+        edit(ex, ex.sets + 1)
+        assertFalse(ready(vm) { it.ui().exercise.sets == ex.sets + 1 }.ui().suggestIncrease)
+
+        edit(ex, ex.sets)
+        assertTrue(ready(vm) { it.ui().exercise.sets == ex.sets }.ui().suggestIncrease)
+    }
+
+    @Test
+    fun restAfterALastSetFollowsTheEditedDayTotal() = runTest {
+        val timer = newTimer()
+        val vm = WorkoutViewModel(sessions.startSession(dayId), sessions, plans, timer)
+        val all = exercises.flatMap { ex -> (1..ex.sets).map { ex to it } }
+        all.dropLast(1).forEach { (ex, n) -> vm.completeSet(ex.id, n, 50.0, 8, SetOutcome.BUFFER, 1).join() }
+        timer.skip()
+        val (lastEx, lastN) = all.last()
+        // One more set elsewhere: the former last set is no longer the end of the day.
+        edit(exercises.first(), exercises.first().sets + 1)
+
+        vm.completeSet(lastEx.id, lastN, 50.0, 8, SetOutcome.BUFFER, 1).join()
+        assertEquals(lastEx.name, timer.running().label)
+
+        vm.completeSet(exercises.first().id, exercises.first().sets + 1, 50.0, 8, SetOutcome.BUFFER, 1).join()
+        assertEquals(RestTimerState.Idle, timer.state.value)
+    }
 }

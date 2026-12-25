@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 
 /**
  * One finished workout in the history. [dayName] is empty if its day is no longer in any plan.
- * [plannedSets] is null in that same case, because the planned total is unknown.
+ * [plannedSets] is the total recorded with the workout, else the day's current one; null if neither is known.
  */
 data class HistoryItem(
     val sessionId: Long,
@@ -53,7 +53,7 @@ class HistoryViewModel(
                     startedAt = session.startedAt,
                     durationMillis = (session.endedAt ?: session.startedAt) - session.startedAt,
                     doneSets = session.sets.size,
-                    plannedSets = day?.exercises?.sumOf { it.sets },
+                    plannedSets = session.plannedSets ?: day?.exercises?.sumOf { it.sets },
                     imported = session.imported,
                 )
             },

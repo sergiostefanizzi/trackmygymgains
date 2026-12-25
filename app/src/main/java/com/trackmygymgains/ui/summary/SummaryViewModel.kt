@@ -31,8 +31,8 @@ sealed interface SummaryUiState {
     data object NotFound : SummaryUiState
 
     /**
-     * [durationMillis] is endedAt - startedAt. [plannedSets] is the sum of the day's exercises,
-     * [doneSets] the sets logged in the session.
+     * [durationMillis] is endedAt - startedAt. [plannedSets] is the total recorded with the workout (else the
+     * sum of the day's exercises), [doneSets] the sets logged in the session.
      */
     data class Ready(
         val dayName: String,
@@ -65,7 +65,7 @@ class SummaryViewModel(
             SummaryUiState.Ready(
                 dayName = day?.name.orEmpty(),
                 durationMillis = endedAt - session.startedAt,
-                plannedSets = exercises.sumOf { it.sets },
+                plannedSets = session.plannedSets ?: exercises.sumOf { it.sets },
                 doneSets = session.sets.size,
                 exercises = exercises.map { ex ->
                     SummaryExercise(

@@ -126,4 +126,31 @@ class HistoryViewModelTest {
         val after = vm.state.first { it is HistoryUiState.Content && it.items.size == 1 } as HistoryUiState.Content
         assertEquals(listOf(kept), after.items.map { it.sessionId })
     }
+
+    @Test
+    fun plannedSetsStayAsRecordedWhenThePlanIsEdited() = runTest {
+        val day = plans.getActivePlan()!!.days[0]
+        val total = day.exercises.sumOf { it.sets }
+        val recorded = sessions.startSession(day.id)
+        sessions.finishSession(recorded)
+        clock.millis += 60_000L
+        val legacy = sessions.startSession(day.id)
+        sessions.finishSession(legacy)
+        db.openHelper.writableDatabase.execSQL("UPDATE workout_session SET plannedSets = NULL WHERE id = $legacy")
+
+        plans.updateExercise(day.exercises[0].id, day.exercises[0].sets + 2, "8", "1")
+
+        assertEquals(listOf<Int?>(total, total), content(HistoryViewModel(plans, sessions)).items.map { it.plannedSets })
+    }
+
+    @Test
+    fun sessionWithoutRecordedTotalUsesTheCurrentOne() = runTest {
+        val day = plans.getActivePlan()!!.days[0]
+        sessions.finishSession(sessions.startSession(day.id))
+        db.openHelper.writableDatabase.execSQL("UPDATE workout_session SET plannedSets = NULL")
+
+        val item = content(HistoryViewModel(plans, sessions)).items.single()
+
+        assertEquals(day.exercises.sumOf { it.sets }, item.plannedSets)
+    }
 }

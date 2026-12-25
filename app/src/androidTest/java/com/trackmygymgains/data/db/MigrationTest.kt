@@ -159,4 +159,93 @@ class MigrationTest {
             context.deleteDatabase(name)
         }
     }
+
+    @Test
+    fun migrateV4ToV5KeepsAllRowsAndLeavesPlannedSetsNull() = runBlocking {
+        val name = "migration-4-5-test"
+        helper.createDatabase(name, 4).apply {
+            execSQL(
+                "INSERT INTO workout_plan (id, name, sourceFileName, sheetName, importedAt, isActive) " +
+                    "VALUES (1, 'Scheda', 'scheda.xlsx', 'SHEET', 1000, 1)",
+            )
+            execSQL("INSERT INTO workout_day (id, planId, name, position) VALUES (1, 1, 'FULL BODY 1', 0)")
+            execSQL(
+                "INSERT INTO planned_exercise (id, dayId, position, name, sets, targetReps, targetRir, restSeconds, notes) " +
+                    "VALUES (1, 1, 0, 'PULL UP', 3, '4-6', '1-2', 180, 'sheet note')",
+            )
+            execSQL(
+                "INSERT INTO workout_session (id, planId, dayId, startedAt, endedAt, imported) " +
+                    "VALUES (1, 1, 1, 2000, 3000, 1)",
+            )
+            execSQL(
+                "INSERT INTO workout_session (id, planId, dayId, startedAt, endedAt, imported) " +
+                    "VALUES (2, 1, 1, 4000, NULL, 0)",
+            )
+            execSQL(
+                "INSERT INTO set_log (id, sessionId, plannedExerciseId, setNumber, loadKg, reps, outcome, rir, completedAt) " +
+                    "VALUES (1, 1, 1, 1, 37.5, 6, 'BUFFER', 2, 2500)",
+            )
+            execSQL(
+                "INSERT INTO set_log (id, sessionId, plannedExerciseId, setNumber, loadKg, reps, outcome, rir, completedAt) " +
+                    "VALUES (2, 2, 1, 1, 40.0, 5, 'FAILURE', NULL, 4500)",
+            )
+            execSQL("INSERT INTO exercise_note (id, sessionId, plannedExerciseId, note) VALUES (1, 1, 1, 'ok')")
+            execSQL("INSERT INTO custom_exercise_note (exerciseKey, note) VALUES ('pull up', 'mine')")
+            close()
+        }
+
+        // Runs the v4 -> v5 auto-migration and validates the result against 5.json.
+        helper.runMigrationsAndValidate(name, 5, true).close()
+
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+        try {
+            val exercise = PlanRepository(db).getActivePlan()!!.days.single().exercises.single()
+            assertEquals(3, exercise.sets)
+            assertEquals("mine", exercise.notes)
+
+            val sessions = SessionRepository(db)
+            val finished = sessions.observeFinishedSessions().first().single()
+            assertNull(finished.plannedSets)
+            assertTrue(finished.imported)
+            assertEquals(mapOf(1L to "ok"), finished.notes)
+            assertEquals(37.5, finished.sets.single().loadKg, 0.0)
+            val open = sessions.getOpenSession()!!
+            assertNull(open.plannedSets)
+            assertEquals(SetOutcome.FAILURE, open.sets.single().outcome)
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun migrateV1ToV5RunsTheWholeChain() = runBlocking {
+        val name = "migration-1-5-test"
+        helper.createDatabase(name, 1).apply {
+            execSQL(
+                "INSERT INTO workout_plan (id, name, sourceFileName, sheetName, importedAt, isActive) " +
+                    "VALUES (1, 'Scheda', 'scheda.xlsx', 'SHEET', 1000, 1)",
+            )
+            execSQL("INSERT INTO workout_day (id, planId, name, position) VALUES (1, 1, 'FULL BODY 1', 0)")
+            execSQL(
+                "INSERT INTO planned_exercise (id, dayId, position, name, sets, targetReps, targetRir, restSeconds, notes) " +
+                    "VALUES (1, 1, 0, 'PULL UP', 3, '4-6', '1-2', 180, NULL)",
+            )
+            close()
+        }
+
+        helper.runMigrationsAndValidate(name, 5, true).close()
+
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+        try {
+            val plan = PlanRepository(db).getActivePlan()!!
+            assertEquals("PULL UP", plan.days.single().exercises.single().name)
+            val sessions = SessionRepository(db)
+            sessions.finishSession(sessions.startSession(plan.days.single().id))
+            assertEquals(3, sessions.observeFinishedSessions().first().single().plannedSets)
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
 }
