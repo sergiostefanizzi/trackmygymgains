@@ -1,5 +1,7 @@
 package com.trackmygymgains
 
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
@@ -155,16 +157,16 @@ class MainActivityWithPlanTest {
     @Test
     fun workoutBadgeShowsOnlyWhileASessionIsOpen() {
         waitForText(dayTitle)
-        composeRule.onNodeWithTag(BottomBarTags.WORKOUT_BADGE).assertDoesNotExist()
+        assertWorkoutBadge(shown = false)
 
         startFromPlan()
-        composeRule.onNodeWithTag(BottomBarTags.WORKOUT_BADGE).assertIsDisplayed()
+        assertWorkoutBadge(shown = true)
 
         composeRule.onNodeWithTag(WorkoutTags.MENU).performClick()
         composeRule.onNodeWithTag(WorkoutTags.CANCEL_SESSION).performClick()
         composeRule.onNodeWithTag(WorkoutTags.CANCEL_CONFIRM).performClick()
         waitForTag(WorkoutTabTags.DAY_LIST)
-        composeRule.onNodeWithTag(BottomBarTags.WORKOUT_BADGE).assertDoesNotExist()
+        assertWorkoutBadge(shown = false)
     }
 
     @Test
@@ -248,6 +250,20 @@ class MainActivityWithPlanTest {
         // The plan section is back at its root.
         openSection(BottomBarTags.PLAN)
         composeRule.onNodeWithTag(HomeTags.OPEN_SESSION).assertIsDisplayed()
+    }
+
+    /** The bar item merges its icon, so the dot is only in the unmerged tree; the item tells its state. */
+    private fun assertWorkoutBadge(shown: Boolean) {
+        val inProgress = hasStateDescription(context.getString(R.string.nav_workout_in_progress))
+        val badge = composeRule.onNodeWithTag(BottomBarTags.WORKOUT_BADGE, useUnmergedTree = true)
+        val item = composeRule.onNodeWithTag(BottomBarTags.WORKOUT)
+        if (shown) {
+            badge.assertIsDisplayed()
+            item.assert(inProgress)
+        } else {
+            badge.assertDoesNotExist()
+            item.assert(inProgress.not())
+        }
     }
 
     private fun startFromPlan() {
