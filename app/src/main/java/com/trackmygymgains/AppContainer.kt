@@ -7,6 +7,8 @@ import com.trackmygymgains.data.file.ContentResolverPlanFileReader
 import com.trackmygymgains.data.file.PlanFileReader
 import com.trackmygymgains.data.repo.PlanRepository
 import com.trackmygymgains.data.repo.SessionRepository
+import com.trackmygymgains.data.settings.SharedPreferencesThemeStore
+import com.trackmygymgains.data.settings.ThemeStore
 import com.trackmygymgains.timer.RestNotifier
 import com.trackmygymgains.timer.RestTimer
 import com.trackmygymgains.timer.RestTimerStore
@@ -26,6 +28,7 @@ class AppContainer(
         Room.databaseBuilder(ctx, AppDatabase::class.java, "trackmygymgains.db").build()
     },
     private val restTimerStoreFactory: (Context) -> RestTimerStore = { ctx -> SharedPreferencesRestTimerStore(ctx) },
+    private val themeStoreFactory: (Context) -> ThemeStore = { ctx -> SharedPreferencesThemeStore(ctx) },
     private val clock: Clock = Clock.systemUTC(),
     private val zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
 ) {
@@ -38,6 +41,8 @@ class AppContainer(
     val sessionRepository: SessionRepository by lazy { SessionRepository(database) }
 
     val planFileReader: PlanFileReader by lazy { ContentResolverPlanFileReader(appContext) }
+
+    val themeStore: ThemeStore by lazy { themeStoreFactory(appContext) }
 
     val restTimer: RestTimer by lazy {
         RestTimer(

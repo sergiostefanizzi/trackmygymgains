@@ -35,6 +35,10 @@ fun formatSessionDateTime(epochMillis: Long, zone: ZoneId, locale: Locale): Stri
 fun formatSessionDate(epochMillis: Long, zone: ZoneId, locale: Locale): String =
     Instant.ofEpochMilli(epochMillis).atZone(zone).format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", locale))
 
+/** Calendar date without weekday, e.g. "13 ott 2026". */
+fun formatDate(epochMillis: Long, zone: ZoneId, locale: Locale): String =
+    Instant.ofEpochMilli(epochMillis).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM yyyy", locale))
+
 /** Date range of the imported history: "13 ott – 21 nov 2026", "13 ott 2026" for one day, years shown when they differ. */
 fun formatDateRange(from: LocalDate, to: LocalDate, locale: Locale): String {
     val withYear = DateTimeFormatter.ofPattern("d MMM yyyy", locale)

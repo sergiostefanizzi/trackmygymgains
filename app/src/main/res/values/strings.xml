@@ -13,6 +13,15 @@
     <!-- Settings -->
     <string name="settings_title">Impostazioni</string>
     <string name="settings_import">Importa scheda</string>
+    <string name="settings_import_new">Importa nuova scheda</string>
+    <string name="settings_section_plan">Scheda</string>
+    <string name="settings_plan_imported">Importata il %1$s</string>
+    <string name="settings_section_appearance">Aspetto</string>
+    <string name="settings_theme_system">Sistema</string>
+    <string name="settings_theme_light">Chiaro</string>
+    <string name="settings_theme_dark">Scuro</string>
+    <string name="settings_section_about">Informazioni</string>
+    <string name="settings_version">Versione</string>
     <!-- Import -->
     <string name="import_title">Importa scheda</string>
     <string name="import_back">Indietro</string>

@@ -11,7 +11,7 @@ import com.trackmygymgains.ui.day.DayDetailViewModel
 import com.trackmygymgains.ui.history.HistoryRoute
 import com.trackmygymgains.ui.home.HomeRoute
 import com.trackmygymgains.ui.importplan.ImportRoute
-import com.trackmygymgains.ui.settings.SettingsScreen
+import com.trackmygymgains.ui.settings.SettingsRoute
 import com.trackmygymgains.ui.summary.SummaryRoute
 import com.trackmygymgains.ui.summary.SummaryViewModel
 import com.trackmygymgains.ui.workout.WorkoutTabRoute
@@ -87,7 +87,7 @@ internal fun NavGraphBuilder.historyGraph(navController: NavHostController) {
 internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
     navigation(startDestination = Routes.SETTINGS, route = Section.SETTINGS.graph) {
         composable(Routes.SETTINGS) {
-            SettingsScreen(onImport = { navController.navigate(Routes.IMPORT) { launchSingleTop = true } })
+            SettingsRoute(onImport = { navController.navigate(Routes.IMPORT) { launchSingleTop = true } })
         }
         composable(Routes.IMPORT) {
             ImportRoute(

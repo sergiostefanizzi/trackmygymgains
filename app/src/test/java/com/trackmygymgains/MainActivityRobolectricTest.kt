@@ -3,6 +3,8 @@ package com.trackmygymgains
 import android.Manifest
 import android.app.Application
 import android.content.Context
+import android.graphics.drawable.ColorDrawable
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
@@ -11,9 +13,11 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.trackmygymgains.data.plan.ParsedPlan
+import com.trackmygymgains.data.settings.ThemeMode
 import com.trackmygymgains.testing.InMemoryContainerRule
 import com.trackmygymgains.testing.REFERENCE_SHEET_NAME
 import com.trackmygymgains.testing.referencePlanExpected
@@ -22,8 +26,11 @@ import com.trackmygymgains.ui.history.HistoryTags
 import com.trackmygymgains.ui.importplan.ImportTags
 import com.trackmygymgains.ui.navigation.BottomBarTags
 import com.trackmygymgains.ui.settings.SettingsTags
+import com.trackmygymgains.ui.theme.DarkColorScheme
+import com.trackmygymgains.ui.theme.LightColorScheme
 import com.trackmygymgains.ui.workout.WorkoutTabTags
 import com.trackmygymgains.ui.workout.WorkoutTags
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -61,6 +68,23 @@ class MainActivityRobolectricTest {
             // The settings root is beneath the import screen.
             composeRule.onNodeWithTag(BottomBarTags.SETTINGS).performClick()
             waitForTag(SettingsTags.IMPORT)
+        }
+    }
+
+    @Test
+    fun themeChoiceAppliesAtOnce() {
+        waitForTag(BottomBarTags.SETTINGS)
+        composeRule.onNodeWithTag(BottomBarTags.SETTINGS).performClick()
+        waitForTag(SettingsTags.IMPORT)
+
+        for ((mode, scheme) in listOf(ThemeMode.DARK to DarkColorScheme, ThemeMode.LIGHT to LightColorScheme)) {
+            composeRule.onNodeWithTag(SettingsTags.theme(mode)).performScrollTo().performClick()
+            composeRule.onNodeWithTag(SettingsTags.theme(mode)).assertIsSelected()
+            composeRule.runOnIdle {
+                val background = composeRule.activity.window.decorView.background as ColorDrawable
+                assertEquals(scheme.background.toArgb(), background.color)
+            }
+            assertEquals(mode, containerRule.container!!.themeStore.mode.value)
         }
     }
 

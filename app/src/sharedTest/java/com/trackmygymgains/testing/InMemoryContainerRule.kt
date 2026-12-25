@@ -7,6 +7,7 @@ import com.trackmygymgains.AppContainer
 import com.trackmygymgains.TrackMyGymGainsApp
 import com.trackmygymgains.data.db.AppDatabase
 import com.trackmygymgains.data.plan.ParsedPlan
+import com.trackmygymgains.data.settings.InMemoryThemeStore
 import com.trackmygymgains.timer.InMemoryRestTimerStore
 import kotlinx.coroutines.runBlocking
 import org.junit.rules.TestRule
@@ -34,6 +35,7 @@ class InMemoryContainerRule(
                 app,
                 databaseFactory = { ctx -> Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build() },
                 restTimerStoreFactory = { InMemoryRestTimerStore() },
+                themeStoreFactory = { InMemoryThemeStore() },
             )
             app.setContainerForTesting(installed)
             container = installed

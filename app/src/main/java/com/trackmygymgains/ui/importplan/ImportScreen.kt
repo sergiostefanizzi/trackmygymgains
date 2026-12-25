@@ -3,13 +3,18 @@ package com.trackmygymgains.ui.importplan
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -39,10 +44,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -158,16 +165,17 @@ fun ImportScreen(
 
 @Composable
 private fun IdleContent(onPickFile: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    CenteredContent(
+        icon = R.drawable.ic_upload_file,
+        iconContainer = MaterialTheme.colorScheme.primaryContainer,
+        iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {
         Text(
             stringResource(R.string.import_intro),
             style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
         )
-        Button(onClick = onPickFile, modifier = Modifier.testTag(ImportTags.PICK_FILE)) {
+        Button(onClick = onPickFile, modifier = Modifier.heightIn(min = 48.dp).testTag(ImportTags.PICK_FILE)) {
             Text(stringResource(R.string.import_pick_file))
         }
     }
@@ -175,20 +183,45 @@ private fun IdleContent(onPickFile: () -> Unit) {
 
 @Composable
 private fun ErrorContent(message: String, onPickFile: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    CenteredContent(
+        icon = R.drawable.ic_error,
+        iconContainer = MaterialTheme.colorScheme.errorContainer,
+        iconColor = MaterialTheme.colorScheme.onErrorContainer,
     ) {
         Text(
             message,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center,
             modifier = Modifier.testTag(ImportTags.ERROR),
         )
-        Button(onClick = onPickFile, modifier = Modifier.testTag(ImportTags.PICK_OTHER_FILE)) {
+        Button(
+            onClick = onPickFile,
+            modifier = Modifier.heightIn(min = 48.dp).testTag(ImportTags.PICK_OTHER_FILE),
+        ) {
             Text(stringResource(R.string.import_pick_other_file))
         }
+    }
+}
+
+/** A round icon above [content], centred in the screen and scrollable with large fonts. */
+@Composable
+private fun CenteredContent(
+    @DrawableRes icon: Int,
+    iconContainer: Color,
+    iconColor: Color,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Surface(shape = CircleShape, color = iconContainer, contentColor = iconColor) {
+            // Decorative: the text below says the same.
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.padding(24.dp).size(40.dp))
+        }
+        content()
     }
 }
 
@@ -199,7 +232,7 @@ private fun PreviewActions(
     onConfirm: () -> Unit,
     onPickFile: () -> Unit,
 ) {
-    Surface(tonalElevation = 3.dp) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (replacesExisting) {
                 Text(
@@ -211,7 +244,7 @@ private fun PreviewActions(
             Button(
                 onClick = onConfirm,
                 enabled = state.canConfirm,
-                modifier = Modifier.fillMaxWidth().testTag(ImportTags.CONFIRM),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ImportTags.CONFIRM),
             ) {
                 Text(
                     stringResource(
@@ -226,7 +259,7 @@ private fun PreviewActions(
             OutlinedButton(
                 onClick = onPickFile,
                 enabled = !state.importing,
-                modifier = Modifier.fillMaxWidth().testTag(ImportTags.PICK_OTHER_FILE),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ImportTags.PICK_OTHER_FILE),
             ) {
                 Text(stringResource(R.string.import_pick_other_file))
             }
@@ -335,7 +368,11 @@ private fun SheetSelector(sheetNames: List<String>, selected: Int, onSelect: (In
 
 @Composable
 private fun DayPreview(day: ParsedDay) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(day.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             day.exercises.forEachIndexed { index, exercise ->
