@@ -137,9 +137,9 @@ fun HomeScreen(
     }
 }
 
-/** A plan day with its start button. With a null [onOpen] the card itself is not clickable. */
+/** A plan day with its start button. */
 @Composable
-internal fun DayCard(day: WorkoutDay, startEnabled: Boolean, onOpen: (() -> Unit)?, onStart: () -> Unit) {
+private fun DayCard(day: WorkoutDay, startEnabled: Boolean, onOpen: () -> Unit, onStart: () -> Unit) {
     val modifier = Modifier.fillMaxWidth().testTag(HomeTags.dayTag(day.id))
     val content: @Composable ColumnScope.() -> Unit = {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -153,9 +153,7 @@ internal fun DayCard(day: WorkoutDay, startEnabled: Boolean, onOpen: (() -> Unit
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
-                if (onOpen != null) {
-                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
-                }
+                Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
             }
             Button(
                 onClick = onStart,
@@ -166,11 +164,7 @@ internal fun DayCard(day: WorkoutDay, startEnabled: Boolean, onOpen: (() -> Unit
             }
         }
     }
-    if (onOpen != null) {
-        Card(onClick = onOpen, modifier = modifier, content = content)
-    } else {
-        Card(modifier = modifier, content = content)
-    }
+    Card(onClick = onOpen, modifier = modifier, content = content)
 }
 
 /** Compact "workout in progress" card. */

@@ -121,6 +121,12 @@
     <string name="workout_finish_confirm">Termina</string>
     <string name="workout_finish_dismiss">Continua</string>
 
+    <!-- Day chooser -->
+    <string name="workout_choose_prompt">Quale allenamento vuoi fare?</string>
+    <string name="workout_day_counts">%1$s · %2$s</string>
+    <string name="workout_last_done">Ultima volta %1$s</string>
+    <string name="workout_never_done">Mai fatto</string>
+
     <!-- Day detail -->
     <string name="day_not_found">Giorno non trovato</string>
 
@@ -135,7 +141,7 @@
     <string name="summary_imported">Importato dalla scheda</string>
     <string name="summary_note">Nota: %1$s</string>
     <string name="summary_set_failure">%1$s kg × %2$d · Cedimento</string>
-    <string name="summary_home">Torna alla home</string>
+    <string name="summary_home">Fine</string>
     <string name="summary_back">Indietro</string>
 
     <!-- History -->

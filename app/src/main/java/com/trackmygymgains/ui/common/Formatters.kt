@@ -39,6 +39,13 @@ fun formatSessionDate(epochMillis: Long, zone: ZoneId, locale: Locale): String =
 fun formatDate(epochMillis: Long, zone: ZoneId, locale: Locale): String =
     Instant.ofEpochMilli(epochMillis).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM yyyy", locale))
 
+/** Short day and month, e.g. "14 dic"; the year is added when it is not [currentYear]. */
+fun formatShortDate(epochMillis: Long, zone: ZoneId, locale: Locale, currentYear: Int): String {
+    val date = Instant.ofEpochMilli(epochMillis).atZone(zone)
+    val pattern = if (date.year == currentYear) "d MMM" else "d MMM yyyy"
+    return date.format(DateTimeFormatter.ofPattern(pattern, locale))
+}
+
 /** Date range of the imported history: "13 ott – 21 nov 2026", "13 ott 2026" for one day, years shown when they differ. */
 fun formatDateRange(from: LocalDate, to: LocalDate, locale: Locale): String {
     val withYear = DateTimeFormatter.ofPattern("d MMM yyyy", locale)

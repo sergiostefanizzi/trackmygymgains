@@ -37,6 +37,22 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import org.robolectric.Robolectric
+import com.trackmygymgains.data.file.FakeDocProvider
+import com.trackmygymgains.testing.referenceSheetXlsx
+import com.trackmygymgains.ui.summary.SummaryTags
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollToIndex
+import org.junit.Assert.assertTrue
+
+private const val FILES_AUTHORITY = "com.trackmygymgains.test.import"
 
 @RunWith(AndroidJUnit4::class)
 class MainActivityRobolectricTest {
@@ -69,6 +85,35 @@ class MainActivityRobolectricTest {
             composeRule.onNodeWithTag(BottomBarTags.SETTINGS).performClick()
             waitForTag(SettingsTags.IMPORT)
         }
+    }
+
+    @Test
+    fun importShowsTheResultOnceAboveTheBottomBar() {
+        Robolectric.setupContentProvider(FakeDocProvider::class.java, FILES_AUTHORITY)
+        FakeDocProvider.docs = mapOf("a" to FakeDocProvider.Doc("scheda.xlsx", referenceSheetXlsx(), virtual = false))
+        waitForTag(NoPlanTags.IMPORT)
+        composeRule.onNodeWithTag(NoPlanTags.IMPORT).performClick()
+        waitForTag(ImportTags.PICK_FILE)
+        composeRule.onNodeWithTag(ImportTags.PICK_FILE).performClick()
+        composeRule.runOnUiThread {
+            val shadow = shadowOf(composeRule.activity)
+            shadow.receiveResult(
+                shadow.nextStartedActivityForResult.intent,
+                Activity.RESULT_OK,
+                Intent().setData(Uri.parse("content://$FILES_AUTHORITY/doc/a")),
+            )
+        }
+        waitForTag(ImportTags.CONFIRM)
+        composeRule.onNodeWithTag(ImportTags.CONFIRM).performClick()
+
+        val message = hasText("Scheda importata", substring = true)
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(message).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onAllNodes(message).assertCountEquals(1)
+        composeRule.onNodeWithTag(BottomBarTags.PLAN).assertIsSelected()
+        val snackbar = composeRule.onNode(message).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val bar = composeRule.onNodeWithTag(BottomBarTags.PLAN).getUnclippedBoundsInRoot()
+        assertTrue(snackbar.bottom <= bar.top)
+        FakeDocProvider.docs = emptyMap()
     }
 
     @Test
@@ -146,6 +191,7 @@ class MainActivityWithPlanRobolectricTest {
 @RunWith(AndroidJUnit4::class)
 class MainActivityWithOpenSessionRobolectricTest {
 
+    private val context = ApplicationProvider.getApplicationContext<Context>()
     private val containerRule = InMemoryContainerRule(
         ParsedPlan(REFERENCE_SHEET_NAME, referencePlanExpected, emptyList()),
         seedOpenSession = true,
@@ -168,5 +214,36 @@ class MainActivityWithOpenSessionRobolectricTest {
         }
         composeRule.onNodeWithTag(BottomBarTags.WORKOUT).assertIsSelected()
         composeRule.onNodeWithText("PULL UP").assertIsDisplayed()
+    }
+
+    @Test
+    fun cancellingShowsTheDayChooserWithoutNotFound() {
+        waitForTag(WorkoutTags.MENU)
+        composeRule.onNodeWithTag(WorkoutTags.MENU).performClick()
+        composeRule.onNodeWithTag(WorkoutTags.CANCEL_SESSION).performClick()
+        composeRule.onNodeWithTag(WorkoutTags.CANCEL_CONFIRM).performClick()
+
+        waitForTag(WorkoutTabTags.DAY_LIST)
+        composeRule.onNodeWithText(context.getString(R.string.workout_not_found)).assertDoesNotExist()
+        composeRule.onAllNodesWithText(context.getString(R.string.workout_never_done)).onFirst().assertIsDisplayed()
+    }
+
+    @Test
+    fun summaryAfterAWorkoutClosesBackToTheDayChooser() {
+        waitForTag(WorkoutTags.MENU)
+        composeRule.onNode(hasScrollToIndexAction())
+            .performScrollToIndex(referencePlanExpected.first().exercises.size)
+        composeRule.onNodeWithTag(WorkoutTags.FINISH).performClick()
+        composeRule.onNodeWithTag(WorkoutTags.FINISH_CONFIRM).performClick()
+
+        waitForTag(SummaryTags.DURATION)
+        composeRule.onNode(hasScrollToIndexAction())
+            .performScrollToIndex(referencePlanExpected.first().exercises.size + 1)
+        composeRule.onNodeWithText("Fine").assertIsDisplayed().performClick()
+        waitForTag(WorkoutTabTags.DAY_LIST)
+    }
+
+    private fun waitForTag(tag: String) {
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
     }
 }

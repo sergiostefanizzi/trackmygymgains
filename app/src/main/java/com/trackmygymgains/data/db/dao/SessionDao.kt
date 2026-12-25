@@ -73,6 +73,16 @@ interface SessionDao {
     )
     suspend fun finishedSessionKeys(): List<FinishedSessionKey>
 
+    /** Like [finishedSessionKeys], emitting again on every change. */
+    @Query(
+        """
+        SELECT wd.name AS dayName, ws.startedAt AS startedAt FROM workout_session ws
+        JOIN workout_day wd ON wd.id = ws.dayId
+        WHERE ws.endedAt IS NOT NULL
+        """,
+    )
+    fun observeFinishedSessionKeys(): Flow<List<FinishedSessionKey>>
+
     @Insert
     suspend fun insertSet(set: SetLogEntity): Long
 

@@ -145,6 +145,7 @@ class MainActivityWithPlanTest {
         composeRule.onNodeWithTag(WorkoutTags.CANCEL_SESSION).performClick()
         composeRule.onNodeWithTag(WorkoutTags.CANCEL_CONFIRM).performClick()
         waitForTag(WorkoutTabTags.DAY_LIST)
+        composeRule.onNodeWithText(context.getString(R.string.workout_not_found)).assertDoesNotExist()
 
         openSection(BottomBarTags.PLAN)
         composeRule.onNodeWithTag(HomeTags.OPEN_SESSION).assertDoesNotExist()

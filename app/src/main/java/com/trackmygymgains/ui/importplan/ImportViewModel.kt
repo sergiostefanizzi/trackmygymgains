@@ -70,6 +70,7 @@ class ImportViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private var job: Job? = null
+    private var messagePending = false
     private var workbook: XlsxWorkbook? = null
 
     /** Called with the uri chosen in the document picker. */
@@ -110,6 +111,7 @@ class ImportViewModel(
             try {
                 val result = planRepository.importPlan(plan, current.fileName)
                 workbook = null
+                messagePending = true
                 _state.value = ImportUiState.Imported(
                     ImportMessages.imported(result.importedSessions, result.skippedDuplicates),
                 )
@@ -119,6 +121,14 @@ class ImportViewModel(
                 _state.value = ImportUiState.Error(ImportMessages.SAVE_FAILED)
             }
         }
+    }
+
+    /** The message of a successful import, only the first time it is asked for; null otherwise. */
+    fun consumeImportedMessage(): String? {
+        val imported = _state.value as? ImportUiState.Imported ?: return null
+        if (!messagePending) return null
+        messagePending = false
+        return imported.message
     }
 
     /** Back to the initial (pick a file) state. */

@@ -31,6 +31,11 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -79,6 +84,25 @@ class WorkoutViewModelTest {
         assertEquals(1, first.currentSet)
         assertEquals(SetFormValues("", "", SetOutcome.BUFFER, 1), first.currentForm)
         assertNull(first.editingSet)
+    }
+
+    @Test
+    fun discardedSessionKeepsTheLastContentInsteadOfNotFound() = runTest {
+        val sessionId = sessions.startSession(dayId)
+        val vm = WorkoutViewModel(sessionId, sessions, plans, newTimer())
+        val seen = mutableListOf<WorkoutUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect { seen += it } }
+        ready(vm)
+
+        vm.discardWorkout()
+        sessions.observeSession(sessionId).first { it == null }
+        // Room notifies on its own executor: give it real time.
+        withContext(Dispatchers.Default) { delay(500) }
+        // A late tap on the leaving screen is ignored.
+        vm.completeSet(exercises.first().id, 1, 80.0, 6, SetOutcome.BUFFER, 1).join()
+
+        assertFalse(WorkoutUiState.NotFound in seen)
+        assertTrue(vm.state.value is WorkoutUiState.Ready)
     }
 
     @Test

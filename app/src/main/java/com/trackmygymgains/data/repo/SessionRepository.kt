@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 
+/** Form of a day name used to match sessions across plans: trimmed, ignoring case. */
+fun dayNameKey(name: String): String = name.trim().lowercase()
+
 class SessionRepository(
     private val db: AppDatabase,
     private val clock: Clock = Clock.systemUTC(),
@@ -102,6 +105,14 @@ class SessionRepository(
     /** Finished sessions (open ones excluded), newest first by start time, with their sets ordered. */
     fun observeFinishedSessions(): Flow<List<WorkoutSession>> =
         dao.observeFinishedSessions().map { sessions -> sessions.map { it.toDomain() } }
+
+    /**
+     * Start time of the latest finished session of each day, keyed by [dayNameKey]. Keyed by name so that it
+     * survives a plan re-import.
+     */
+    fun observeLastDoneByDayName(): Flow<Map<String, Long>> = dao.observeFinishedSessionKeys().map { keys ->
+        keys.groupBy { dayNameKey(it.dayName) }.mapValues { (_, sessions) -> sessions.maxOf { it.startedAt } }
+    }
 
     /**
      * Deletes a finished session and its sets ("Elimina" in the history). No-op for an unknown id.

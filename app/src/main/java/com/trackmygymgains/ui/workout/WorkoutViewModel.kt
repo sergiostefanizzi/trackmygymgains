@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
@@ -88,9 +89,8 @@ class WorkoutViewModel(
                 editing,
                 planRepository.observeDay(first.dayId),
             ) { session, editMap, day ->
-                if (session == null) {
-                    WorkoutUiState.NotFound
-                } else {
+                // Null once the workout is discarded: the last content stays until the section switches.
+                session?.let {
                     WorkoutUiState.Ready(
                         dayName = day?.name.orEmpty(),
                         exercises = day?.exercises.orEmpty().map { ex ->
@@ -113,7 +113,7 @@ class WorkoutViewModel(
                         },
                     )
                 }
-            },
+            }.filterNotNull(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutUiState.Loading)
 
@@ -128,8 +128,9 @@ class WorkoutViewModel(
     ): Job {
         return viewModelScope.launch {
             val before = sessionRepository.observeSession(sessionId).first()
-            val isNew = before != null &&
-                before.sets.none { it.plannedExerciseId == plannedExerciseId && it.setNumber == setNumber }
+            // The screen can outlive its session for a moment.
+            if (before == null || before.endedAt != null) return@launch
+            val isNew = before.sets.none { it.plannedExerciseId == plannedExerciseId && it.setNumber == setNumber }
             sessionRepository.logSet(
                 sessionId, plannedExerciseId, setNumber, loadKg, reps, outcome,
                 if (outcome == SetOutcome.BUFFER) rir else null,

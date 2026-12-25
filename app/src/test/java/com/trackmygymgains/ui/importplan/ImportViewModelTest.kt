@@ -180,6 +180,18 @@ class ImportViewModelTest {
     }
 
     @Test
+    fun successMessageIsHandedOutOnce() = runTest(dispatcher) {
+        val vm = vm(reference())
+        assertNull(vm.consumeImportedMessage())
+        vm.onFilePicked("content://x")
+        vm.confirm()
+        val imported = vm.state.first { it is ImportUiState.Imported } as ImportUiState.Imported
+
+        assertEquals(imported.message, vm.consumeImportedMessage())
+        assertNull(vm.consumeImportedMessage())
+    }
+
+    @Test
     fun resetReturnsToIdle() {
         val vm = vm(reference())
         vm.onFilePicked("content://x")

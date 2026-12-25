@@ -9,10 +9,15 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,6 +30,7 @@ import androidx.navigation.compose.rememberNavController
 import com.trackmygymgains.TrackMyGymGainsApp
 import com.trackmygymgains.ui.day.DayDetailViewModel
 import com.trackmygymgains.ui.summary.SummaryViewModel
+import kotlinx.coroutines.launch
 
 object Routes {
     const val HOME = "home"
@@ -65,9 +71,16 @@ fun AppNavHost() {
     }
 
     val navController = rememberNavController()
+    // Held here so that a message survives the navigation that follows it.
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val showMessage: (String) -> Unit = { message ->
+        scope.launch { snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Long) }
+    }
     // This scaffold owns the bottom bar and the navigation-bar inset; the screens handle the top ones.
     Scaffold(
         bottomBar = { AppBottomBar(navController) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets(0.dp),
     ) { padding ->
         val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
@@ -80,7 +93,7 @@ fun AppNavHost() {
             planGraph(navController)
             workoutGraph(navController)
             historyGraph(navController)
-            settingsGraph(navController)
+            settingsGraph(navController, showMessage)
         }
     }
 }

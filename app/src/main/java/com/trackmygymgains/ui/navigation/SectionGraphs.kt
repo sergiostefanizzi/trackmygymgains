@@ -84,7 +84,7 @@ internal fun NavGraphBuilder.historyGraph(navController: NavHostController) {
     }
 }
 
-internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
+internal fun NavGraphBuilder.settingsGraph(navController: NavHostController, showMessage: (String) -> Unit) {
     navigation(startDestination = Routes.SETTINGS, route = Section.SETTINGS.graph) {
         composable(Routes.SETTINGS) {
             SettingsRoute(onImport = { navController.navigate(Routes.IMPORT) { launchSingleTop = true } })
@@ -93,7 +93,8 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             ImportRoute(
                 canNavigateBack = true,
                 onBack = { navController.popBackStack() },
-                onImported = {
+                onImported = { message ->
+                    showMessage(message)
                     navController.popBackStack(Routes.SETTINGS, inclusive = false)
                     navController.openSectionRoot(Section.PLAN)
                 },

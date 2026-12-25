@@ -1,6 +1,5 @@
 package com.trackmygymgains.ui.importplan
 
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
@@ -45,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -83,12 +81,15 @@ private val XLSX_MIME_TYPES = arrayOf(
     "application/vnd.google-apps.spreadsheet",
 )
 
-/** Stateful wrapper: wires the ViewModel, the SAF picker and navigation callbacks. */
+/**
+ * Stateful wrapper: wires the ViewModel, the SAF picker and navigation callbacks. [onImported] is called once,
+ * with the result message to show.
+ */
 @Composable
 fun ImportRoute(
     canNavigateBack: Boolean,
     onBack: () -> Unit,
-    onImported: () -> Unit,
+    onImported: (message: String) -> Unit,
     viewModel: ImportViewModel = viewModel(factory = ImportViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -96,12 +97,8 @@ fun ImportRoute(
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.onFilePicked(uri.toString())
     }
-    val context = LocalContext.current
     LaunchedEffect(state) {
-        (state as? ImportUiState.Imported)?.let {
-            Toast.makeText(context, it.message, Toast.LENGTH_LONG).show()
-            onImported()
-        }
+        if (state is ImportUiState.Imported) viewModel.consumeImportedMessage()?.let(onImported)
     }
     ImportScreen(
         state = state,

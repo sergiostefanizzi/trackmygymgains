@@ -96,6 +96,7 @@ class SummaryScreenTest {
             TrackMyGymGainsTheme { SummaryScreen(state = state(), onHome = { homeCalls++ }) }
         }
 
+        rule.onNodeWithText("Fine").assertIsDisplayed()
         rule.onNodeWithTag(SummaryTags.HOME).performClick()
 
         assertEquals(1, homeCalls)

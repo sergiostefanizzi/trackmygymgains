@@ -57,7 +57,7 @@ fun SummaryRoute(
 }
 
 /**
- * [onHome] is the button action: "Torna alla home" after a workout, or "Indietro" (back to the history)
+ * [onHome] is the button action: "Fine" after a workout, or "Indietro" (back to the history)
  * when [fromHistory] is true.
  */
 @OptIn(ExperimentalMaterial3Api::class)

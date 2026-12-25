@@ -31,4 +31,12 @@ class FormatSessionDateTimeTest {
 
         assertEquals("lun 5 gen · 07:05", formatSessionDateTime(millis, ZoneOffset.UTC, Locale.ITALIAN))
     }
+
+    @Test
+    fun shortDateAddsTheYearOnlyWhenItDiffers() {
+        val millis = Instant.parse("2026-12-14T10:00:00Z").toEpochMilli()
+
+        assertEquals("14 dic", formatShortDate(millis, ZoneOffset.UTC, Locale.ITALIAN, currentYear = 2026))
+        assertEquals("14 dic 2026", formatShortDate(millis, ZoneOffset.UTC, Locale.ITALIAN, currentYear = 2027))
+    }
 }
