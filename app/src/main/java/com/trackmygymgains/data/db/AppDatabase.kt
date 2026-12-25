@@ -6,6 +6,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.trackmygymgains.data.db.dao.PlanDao
 import com.trackmygymgains.data.db.dao.SessionDao
+import com.trackmygymgains.data.db.entity.CustomExerciseNoteEntity
 import com.trackmygymgains.data.db.entity.ExerciseNoteEntity
 import com.trackmygymgains.data.db.entity.PlannedExerciseEntity
 import com.trackmygymgains.data.db.entity.SetLogEntity
@@ -21,12 +22,14 @@ import com.trackmygymgains.data.db.entity.WorkoutSessionEntity
         WorkoutSessionEntity::class,
         SetLogEntity::class,
         ExerciseNoteEntity::class,
+        CustomExerciseNoteEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
     ],
 )
 @TypeConverters(Converters::class)

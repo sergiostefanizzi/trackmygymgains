@@ -114,4 +114,49 @@ class MigrationTest {
             context.deleteDatabase(name)
         }
     }
+
+    @Test
+    fun migrateV3ToV4KeepsPlanSessionsAndSetsAndAddsCustomNotes() = runBlocking {
+        val name = "migration-3-4-test"
+        helper.createDatabase(name, 3).apply {
+            execSQL(
+                "INSERT INTO workout_plan (id, name, sourceFileName, sheetName, importedAt, isActive) " +
+                    "VALUES (1, 'Scheda', 'scheda.xlsx', 'SHEET', 1000, 1)",
+            )
+            execSQL("INSERT INTO workout_day (id, planId, name, position) VALUES (1, 1, 'FULL BODY 1', 0)")
+            execSQL(
+                "INSERT INTO planned_exercise (id, dayId, position, name, sets, targetReps, targetRir, restSeconds, notes) " +
+                    "VALUES (1, 1, 0, 'PULL UP', 3, '4-6', '1-2', 180, 'sheet note')",
+            )
+            execSQL(
+                "INSERT INTO workout_session (id, planId, dayId, startedAt, endedAt, imported) " +
+                    "VALUES (1, 1, 1, 2000, 3000, 0)",
+            )
+            execSQL(
+                "INSERT INTO set_log (id, sessionId, plannedExerciseId, setNumber, loadKg, reps, outcome, rir, completedAt) " +
+                    "VALUES (1, 1, 1, 1, 37.5, 6, 'BUFFER', 2, 2500)",
+            )
+            close()
+        }
+
+        // Runs the v3 -> v4 auto-migration and validates the result against 4.json.
+        helper.runMigrationsAndValidate(name, 4, true).close()
+
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+        try {
+            val plans = PlanRepository(db)
+            val plan = plans.getActivePlan()!!
+            assertEquals("Scheda", plan.name)
+            assertEquals("sheet note", plan.days.single().exercises.single().notes)
+            val session = SessionRepository(db).observeFinishedSessions().first().single()
+            assertEquals(1, session.sets.size)
+            assertEquals(37.5, session.sets[0].loadKg, 0.0)
+
+            plans.setExerciseNote("PULL UP", "mine")
+            assertEquals("mine", plans.getActivePlan()!!.days.single().exercises.single().notes)
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
 }

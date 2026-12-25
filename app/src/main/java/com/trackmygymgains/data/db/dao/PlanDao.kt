@@ -4,6 +4,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
+import com.trackmygymgains.data.db.entity.CustomExerciseNoteEntity
 import com.trackmygymgains.data.db.entity.PlannedExerciseEntity
 import com.trackmygymgains.data.db.entity.WorkoutDayEntity
 import com.trackmygymgains.data.db.entity.WorkoutPlanEntity
@@ -40,6 +42,19 @@ interface PlanDao {
     @Transaction
     @Query("SELECT * FROM workout_day WHERE id = :dayId")
     suspend fun getDay(dayId: Long): DayWithExercises?
+
+    @Transaction
+    @Query("SELECT * FROM workout_day WHERE id = :dayId")
+    fun observeDay(dayId: Long): Flow<DayWithExercises?>
+
+    @Upsert
+    suspend fun upsertCustomNote(note: CustomExerciseNoteEntity)
+
+    @Query("SELECT * FROM custom_exercise_note")
+    fun observeCustomNotes(): Flow<List<CustomExerciseNoteEntity>>
+
+    @Query("SELECT * FROM custom_exercise_note")
+    suspend fun getCustomNotes(): List<CustomExerciseNoteEntity>
 
     @Query("DELETE FROM workout_plan WHERE id = :id")
     suspend fun deletePlan(id: Long)

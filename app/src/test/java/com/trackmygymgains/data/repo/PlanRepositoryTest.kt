@@ -9,7 +9,9 @@ import com.trackmygymgains.data.plan.ParsedExercise
 import com.trackmygymgains.data.plan.ParsedPlan
 import com.trackmygymgains.testing.REFERENCE_SHEET_NAME
 import com.trackmygymgains.testing.referencePlanExpected
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -132,6 +134,79 @@ class PlanRepositoryTest {
 
         repo.importPlan(referenceParsed(), sourceFileName = null)
         assertTrue(repo.observeHasActivePlan().first { it })
+    }
+
+    private fun sheet(vararg days: ParsedDay) = ParsedPlan("SHEET", days.toList(), emptyList())
+
+    private fun day(name: String, vararg exercises: Pair<String, String?>) =
+        ParsedDay(name, exercises.map { (ex, note) -> ParsedExercise(ex, 3, "8", "1-2", 120, note) })
+
+    private suspend fun activeNotes(): List<String?> =
+        repo.getActivePlan()!!.days.flatMap { d -> d.exercises.map { it.notes } }
+
+    @Test
+    fun customNoteReplacesSheetNoteAndCanBeEditedAgain() = runTest {
+        repo.importPlan(sheet(day("A", "SQUAT" to "sheet", "PULL UP" to "other")), sourceFileName = null)
+
+        repo.setExerciseNote("SQUAT", "  first edit  ")
+        assertEquals(listOf("first edit", "other"), activeNotes())
+
+        repo.setExerciseNote("SQUAT", "second edit")
+        assertEquals(listOf("second edit", "other"), activeNotes())
+        assertEquals(1, countRows("custom_exercise_note"))
+    }
+
+    @Test
+    fun clearedNoteHidesSheetNoteEvenAfterReimport() = runTest {
+        repo.importPlan(sheet(day("A", "SQUAT" to "sheet")), sourceFileName = null)
+
+        repo.setExerciseNote("SQUAT", "   ")
+        assertEquals(listOf<String?>(null), activeNotes())
+
+        repo.importPlan(sheet(day("A", "SQUAT" to "new sheet")), sourceFileName = null)
+        assertEquals(listOf<String?>(null), activeNotes())
+    }
+
+    @Test
+    fun customNoteAppliesToSameExerciseOnEveryDay() = runTest {
+        repo.importPlan(
+            sheet(day("A", "Squat" to "a"), day("B", " SQUAT " to null), day("C", "squat" to "c")),
+            sourceFileName = null,
+        )
+
+        repo.setExerciseNote("  sQuAt", "shared")
+
+        assertEquals(listOf("shared", "shared", "shared"), activeNotes())
+        val plan = repo.getActivePlan()!!
+        plan.days.forEach { d -> assertEquals("shared", repo.getDay(d.id)!!.exercises.single().notes) }
+        assertEquals(plan, repo.observeActivePlan().first())
+    }
+
+    @Test
+    fun reimportKeepsCustomNoteAndTakesNewNotesForUntouchedExercises() = runTest {
+        repo.importPlan(sheet(day("A", "SQUAT" to "old", "PULL UP" to "old")), sourceFileName = null)
+        repo.setExerciseNote("SQUAT", "mine")
+
+        repo.importPlan(sheet(day("A", "SQUAT" to "new", "PULL UP" to "new")), sourceFileName = null)
+
+        assertEquals(listOf("mine", "new"), activeNotes())
+    }
+
+    @Test
+    fun observeDayEmitsNewNote() = runTest {
+        repo.importPlan(sheet(day("A", "SQUAT" to "sheet")), sourceFileName = null)
+        val dayId = repo.getActivePlan()!!.days.single().id
+
+        val emitted = Channel<String?>(Channel.UNLIMITED)
+        backgroundScope.launch {
+            repo.observeDay(dayId).collect { emitted.send(it!!.exercises.single().notes) }
+        }
+        assertEquals("sheet", emitted.receive())
+
+        repo.setExerciseNote("SQUAT", "mine")
+        var note = emitted.receive()
+        while (note == "sheet") note = emitted.receive()
+        assertEquals("mine", note)
     }
 
     @Test
