@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -60,6 +62,8 @@ object HomeTags {
     const val START_DISABLED_HINT = "home_start_disabled_hint"
 
     fun startTag(dayId: Long) = "home_start_$dayId"
+
+    fun dayTag(dayId: Long) = "home_day_$dayId"
 }
 
 /** Stateful wrapper around [HomeScreen]. */
@@ -68,6 +72,7 @@ fun HomeRoute(
     onImportNew: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenWorkout: (sessionId: Long) -> Unit,
+    onOpenDay: (dayId: Long) -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -79,6 +84,7 @@ fun HomeRoute(
         onImportNew = onImportNew,
         onOpenHistory = onOpenHistory,
         onStartDay = viewModel::startWorkout,
+        onOpenDay = onOpenDay,
         onResumeSession = onOpenWorkout,
         onCancelSession = viewModel::cancelSession,
     )
@@ -96,6 +102,7 @@ fun HomeScreen(
     onImportNew: () -> Unit,
     onOpenHistory: () -> Unit,
     onStartDay: (dayId: Long) -> Unit,
+    onOpenDay: (dayId: Long) -> Unit,
     onResumeSession: (sessionId: Long) -> Unit,
     onCancelSession: (sessionId: Long) -> Unit,
 ) {
@@ -157,7 +164,12 @@ fun HomeScreen(
                             }
                         }
                         items(state.plan.days, key = { it.id }) { day ->
-                            DayCard(day = day, startEnabled = open == null, onStart = { onStartDay(day.id) })
+                            DayCard(
+                                day = day,
+                                startEnabled = open == null,
+                                onOpen = { onOpenDay(day.id) },
+                                onStart = { onStartDay(day.id) },
+                            )
                         }
                     }
                 }
@@ -173,17 +185,21 @@ fun HomeScreen(
 }
 
 @Composable
-private fun DayCard(day: WorkoutDay, startEnabled: Boolean, onStart: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+private fun DayCard(day: WorkoutDay, startEnabled: Boolean, onOpen: () -> Unit, onStart: () -> Unit) {
+    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag(HomeTags.dayTag(day.id))) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                stringResource(
-                    R.string.home_day_summary,
-                    day.name,
-                    pluralStringResource(R.plurals.exercises_count, day.exercises.size, day.exercises.size),
-                ),
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(
+                        R.string.home_day_summary,
+                        day.name,
+                        pluralStringResource(R.plurals.exercises_count, day.exercises.size, day.exercises.size),
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            }
             Button(
                 onClick = onStart,
                 enabled = startEnabled,

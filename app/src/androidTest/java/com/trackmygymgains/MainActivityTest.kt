@@ -25,6 +25,7 @@ import com.trackmygymgains.data.plan.ParsedPlan
 import com.trackmygymgains.testing.InMemoryContainerRule
 import com.trackmygymgains.testing.REFERENCE_SHEET_NAME
 import com.trackmygymgains.testing.referencePlanExpected
+import com.trackmygymgains.ui.day.DayDetailTags
 import com.trackmygymgains.ui.history.HistoryTags
 import com.trackmygymgains.ui.home.HomeTags
 import com.trackmygymgains.ui.importplan.ImportTags
@@ -209,6 +210,29 @@ class MainActivityWithPlanTest {
 
         waitForTag(HistoryTags.CARD)
         composeRule.onNodeWithTag(HistoryTags.CARD).assertIsDisplayed()
+    }
+
+    @Test
+    fun dayDetailDoesNotStartASessionUntilAsked() {
+        val back = context.getString(R.string.workout_back)
+        val dayTitle = "FULL BODY 1 · 7 esercizi"
+
+        waitForText(dayTitle)
+        composeRule.onNodeWithText(dayTitle, useUnmergedTree = true).performClick()
+        waitForText("PULL UP")
+        composeRule.onNodeWithContentDescription(back).performClick()
+        waitForText(dayTitle)
+        composeRule.onNodeWithTag(HomeTags.OPEN_SESSION).assertDoesNotExist()
+
+        composeRule.onNodeWithText(dayTitle, useUnmergedTree = true).performClick()
+        waitForText("PULL UP")
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(referencePlanExpected.first().exercises.size)
+        composeRule.onNodeWithTag(DayDetailTags.START).performClick()
+        waitForTag(WorkoutTags.LOAD_FIELD)
+
+        composeRule.onNodeWithContentDescription(back).performClick()
+        waitForTag(HomeTags.OPEN_SESSION)
+        composeRule.onNodeWithTag(HomeTags.OPEN_SESSION).assertIsDisplayed()
     }
 
     private fun waitForText(text: String) {

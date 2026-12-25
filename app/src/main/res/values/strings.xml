@@ -102,6 +102,9 @@
     <string name="workout_finish_confirm">Termina</string>
     <string name="workout_finish_dismiss">Continua</string>
 
+    <!-- Day detail -->
+    <string name="day_not_found">Giorno non trovato</string>
+
     <!-- Summary -->
     <string name="summary_title">Riepilogo allenamento</string>
     <string name="summary_not_found">Riepilogo non disponibile</string>

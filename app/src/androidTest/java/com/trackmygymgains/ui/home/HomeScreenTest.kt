@@ -46,6 +46,7 @@ class HomeScreenTest {
     private class Calls {
         var imported = 0
         val started = mutableListOf<Long>()
+        val opened = mutableListOf<Long>()
         val resumed = mutableListOf<Long>()
         val cancelled = mutableListOf<Long>()
     }
@@ -58,6 +59,7 @@ class HomeScreenTest {
                     onImportNew = { calls.imported++ },
                     onOpenHistory = {},
                     onStartDay = { calls.started += it },
+                    onOpenDay = { calls.opened += it },
                     onResumeSession = { calls.resumed += it },
                     onCancelSession = { calls.cancelled += it },
                 )
@@ -90,6 +92,43 @@ class HomeScreenTest {
 
         rule.onNodeWithTag(HomeTags.startTag(2)).performClick()
         assertEquals(listOf(2L), calls.started)
+    }
+
+    @Test
+    fun tappingADayCardOpensItWithoutStarting() {
+        val calls = Calls()
+        setContent(HomeUiState.Content(plan), calls)
+
+        rule.onNodeWithTag(HomeTags.dayTag(2)).assertIsDisplayed()
+        // The unmerged title: the centre of the card is covered by the start button.
+        rule.onNodeWithText("FULL BODY 2 · 1 esercizio", useUnmergedTree = true).performClick()
+
+        assertEquals(listOf(2L), calls.opened)
+        assertEquals(emptyList<Long>(), calls.started)
+    }
+
+    @Test
+    fun startButtonDoesNotOpenTheDay() {
+        val calls = Calls()
+        setContent(HomeUiState.Content(plan), calls)
+
+        rule.onNodeWithTag(HomeTags.startTag(1)).performClick()
+
+        assertEquals(listOf(1L), calls.started)
+        assertEquals(emptyList<Long>(), calls.opened)
+    }
+
+    @Test
+    fun dayCardOpensWhileSessionIsOpenButDisabledStartDoesNot() {
+        val calls = Calls()
+        setContent(HomeUiState.Content(plan, openSession), calls)
+
+        rule.onNodeWithTag(HomeTags.startTag(1)).performClick()
+        assertEquals(emptyList<Long>(), calls.opened)
+        assertEquals(emptyList<Long>(), calls.started)
+
+        rule.onNodeWithText("FULL BODY 1 · 7 esercizi", useUnmergedTree = true).performClick()
+        assertEquals(listOf(1L), calls.opened)
     }
 
     @Test

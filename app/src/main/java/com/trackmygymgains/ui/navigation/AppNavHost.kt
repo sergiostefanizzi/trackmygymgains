@@ -19,6 +19,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.trackmygymgains.TrackMyGymGainsApp
+import com.trackmygymgains.ui.day.DayDetailRoute
+import com.trackmygymgains.ui.day.DayDetailViewModel
 import com.trackmygymgains.ui.history.HistoryRoute
 import com.trackmygymgains.ui.home.HomeRoute
 import com.trackmygymgains.ui.importplan.ImportRoute
@@ -32,10 +34,13 @@ object Routes {
     const val IMPORT = "import"
     const val HOME = "home"
     const val WORKOUT = "workout/{${WorkoutViewModel.SESSION_ID_ARG}}"
+    const val DAY = "day/{${DayDetailViewModel.DAY_ID_ARG}}"
     const val HISTORY = "history"
     const val SUMMARY = "summary/{${SummaryViewModel.SESSION_ID_ARG}}?$FROM_HISTORY_ARG={$FROM_HISTORY_ARG}"
 
     fun workout(sessionId: Long) = "workout/$sessionId"
+
+    fun day(dayId: Long) = "day/$dayId"
 
     /** [fromHistory] = true when the summary is opened from the history: its button then goes back there. */
     fun summary(sessionId: Long, fromHistory: Boolean = false) =
@@ -87,6 +92,21 @@ fun AppNavHost() {
                 onImportNew = { navController.navigate(Routes.IMPORT) },
                 onOpenHistory = { navController.navigate(Routes.HISTORY) },
                 onOpenWorkout = { sessionId -> navController.navigate(Routes.workout(sessionId)) },
+                onOpenDay = { dayId -> navController.navigate(Routes.day(dayId)) { launchSingleTop = true } },
+            )
+        }
+        composable(
+            route = Routes.DAY,
+            arguments = listOf(navArgument(DayDetailViewModel.DAY_ID_ARG) { type = NavType.LongType }),
+        ) {
+            DayDetailRoute(
+                onBack = { navController.popBackStack() },
+                onOpenWorkout = { sessionId ->
+                    // Drop the day detail so back from the workout goes to home.
+                    navController.navigate(Routes.workout(sessionId)) {
+                        popUpTo(Routes.HOME)
+                    }
+                },
             )
         }
         composable(

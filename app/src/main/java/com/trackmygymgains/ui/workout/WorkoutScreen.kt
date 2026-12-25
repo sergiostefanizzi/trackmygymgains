@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trackmygymgains.R
 import com.trackmygymgains.data.model.SetOutcome
+import com.trackmygymgains.data.repo.LastPerformance
 import com.trackmygymgains.data.repo.LoggedSet
 import com.trackmygymgains.data.repo.PlannedExercise
 import com.trackmygymgains.ui.common.formatRest
@@ -278,7 +279,7 @@ fun WorkoutScreen(
 }
 
 @Composable
-private fun targetsLine(ex: PlannedExercise): String {
+internal fun targetsLine(ex: PlannedExercise): String {
     val parts = mutableListOf<String>()
     parts += if (ex.targetReps != null) {
         stringResource(R.string.workout_target_sets_reps, ex.sets, ex.targetReps)
@@ -292,6 +293,25 @@ private fun targetsLine(ex: PlannedExercise): String {
         stringResource(R.string.workout_jump_set)
     }
     return parts.joinToString(" · ")
+}
+
+/** "Ultima volta" line of an exercise. */
+@Composable
+internal fun LastPerformanceLine(last: LastPerformance, modifier: Modifier = Modifier) {
+    val labels = SetInput.LastLabels(
+        line = stringResource(R.string.workout_last_line),
+        loadsReps = stringResource(R.string.workout_last_loads_reps),
+        rir = stringResource(R.string.workout_last_rir),
+        failure = stringResource(R.string.workout_last_failure),
+        failureShort = stringResource(R.string.workout_last_failure_short),
+        notAvailable = stringResource(R.string.workout_last_not_available),
+    )
+    Text(
+        SetInput.lastPerformanceLine(last, labels, ZoneId.systemDefault(), Year.now().value),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -315,21 +335,8 @@ private fun ExerciseCard(
                 )
             }
             Text(targetsLine(ex), style = MaterialTheme.typography.bodyMedium)
-            ui.lastPerformance?.let { last ->
-                val labels = SetInput.LastLabels(
-                    line = stringResource(R.string.workout_last_line),
-                    loadsReps = stringResource(R.string.workout_last_loads_reps),
-                    rir = stringResource(R.string.workout_last_rir),
-                    failure = stringResource(R.string.workout_last_failure),
-                    failureShort = stringResource(R.string.workout_last_failure_short),
-                    notAvailable = stringResource(R.string.workout_last_not_available),
-                )
-                Text(
-                    SetInput.lastPerformanceLine(last, labels, ZoneId.systemDefault(), Year.now().value),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag(WorkoutTags.LAST_PERFORMANCE),
-                )
+            ui.lastPerformance?.let {
+                LastPerformanceLine(it, Modifier.testTag(WorkoutTags.LAST_PERFORMANCE))
             }
             // Chips only while the suggestion still comes from the last performance.
             val showIncrements = ui.suggestIncrease && ui.loggedSets.isEmpty()
