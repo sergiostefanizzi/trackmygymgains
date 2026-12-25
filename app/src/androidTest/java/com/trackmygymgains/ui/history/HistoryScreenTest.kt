@@ -48,7 +48,6 @@ class HistoryScreenTest {
     private class Calls {
         val opened = mutableListOf<Long>()
         val deleted = mutableListOf<Long>()
-        var back = 0
     }
 
     private fun setContent(state: HistoryUiState, calls: Calls) {
@@ -56,7 +55,6 @@ class HistoryScreenTest {
             TrackMyGymGainsTheme {
                 HistoryScreen(
                     state = state,
-                    onBack = { calls.back++ },
                     onOpenSummary = { calls.opened += it },
                     onDelete = { calls.deleted += it },
                     zone = ZoneOffset.UTC,

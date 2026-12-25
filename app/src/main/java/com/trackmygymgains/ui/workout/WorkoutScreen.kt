@@ -27,6 +27,8 @@ import java.time.ZoneId
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -85,6 +87,10 @@ object WorkoutTags {
     const val CANCEL_EDIT = "workout_cancel_edit"
     const val SET_SUMMARY = "workout_set_summary"
     const val EXERCISE_CARD = "workout_exercise_card"
+    const val MENU = "workout_menu"
+    const val CANCEL_SESSION = "workout_cancel_session"
+    const val CANCEL_CONFIRM = "workout_cancel_confirm"
+    const val CANCEL_DISMISS = "workout_cancel_dismiss"
     const val FINISH = "workout_finish"
     const val FINISH_DIALOG_TEXT = "workout_finish_dialog_text"
     const val FINISH_CONFIRM = "workout_finish_confirm"
@@ -110,12 +116,14 @@ object WorkoutTags {
     const val NOTE_CANCEL = "workout_note_cancel"
 }
 
-/** Stateful wrapper around [WorkoutScreen]. The session id comes from the navigation argument. */
+/** Stateful wrapper around [WorkoutScreen]. The ViewModel is keyed by [sessionId]: one per workout. */
 @Composable
 fun WorkoutRoute(
-    onBack: () -> Unit,
-    onFinished: (sessionId: Long) -> Unit,
-    viewModel: WorkoutViewModel = viewModel(factory = WorkoutViewModel.Factory),
+    sessionId: Long,
+    viewModel: WorkoutViewModel = viewModel(
+        key = "workout_$sessionId",
+        factory = WorkoutViewModel.factory(sessionId),
+    ),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val restState by viewModel.restState.collectAsStateWithLifecycle()
@@ -130,12 +138,8 @@ fun WorkoutRoute(
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    LaunchedEffect(viewModel) {
-        viewModel.sessionFinished.collect { onFinished(it) }
-    }
     WorkoutScreen(
         state = state,
-        onBack = onBack,
         onSubmitSet = viewModel::completeSet,
         onEditSet = viewModel::startEdit,
         onCancelEdit = viewModel::cancelEdit,
@@ -146,6 +150,7 @@ fun WorkoutRoute(
         onRestSkip = viewModel::skipRest,
         onRestFinishedShown = viewModel::acknowledgeRestFinished,
         onSaveNote = { name, note -> viewModel.saveNote(name, note) },
+        onDiscard = viewModel::discardWorkout,
     )
 }
 
@@ -153,7 +158,6 @@ fun WorkoutRoute(
 @Composable
 fun WorkoutScreen(
     state: WorkoutUiState,
-    onBack: () -> Unit,
     onSubmitSet: (exerciseId: Long, setNumber: Int, loadKg: Double, reps: Int, outcome: SetOutcome, rir: Int?) -> Unit =
         { _, _, _, _, _, _ -> },
     onEditSet: (exerciseId: Long, setNumber: Int) -> Unit = { _, _ -> },
@@ -165,7 +169,10 @@ fun WorkoutScreen(
     onRestSkip: () -> Unit = {},
     onRestFinishedShown: () -> Unit = {},
     onSaveNote: (exerciseName: String, note: String) -> Unit = { _, _ -> },
+    onDiscard: () -> Unit = {},
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
+    var confirmCancel by remember { mutableStateOf(false) }
     var confirmFinish by remember { mutableStateOf(false) }
     // Held here, not in the card: the card can leave the lazy list (e.g. after a rotation).
     var noteExerciseId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -177,12 +184,26 @@ fun WorkoutScreen(
         topBar = {
             TopAppBar(
                 title = { Text((state as? WorkoutUiState.Ready)?.dayName.orEmpty()) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.workout_back),
-                        )
+                actions = {
+                    if (state is WorkoutUiState.Ready) {
+                        Box {
+                            IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag(WorkoutTags.MENU)) {
+                                Icon(
+                                    painterResource(R.drawable.ic_more_vert),
+                                    contentDescription = stringResource(R.string.workout_menu),
+                                )
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.workout_cancel_session)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        confirmCancel = true
+                                    },
+                                    modifier = Modifier.testTag(WorkoutTags.CANCEL_SESSION),
+                                )
+                            }
+                        }
                     }
                 },
             )
@@ -239,6 +260,33 @@ fun WorkoutScreen(
                 noteExerciseId = null
             },
             onDismiss = { noteExerciseId = null },
+        )
+    }
+
+    if (confirmCancel) {
+        AlertDialog(
+            onDismissRequest = { confirmCancel = false },
+            title = { Text(stringResource(R.string.workout_cancel_dialog_title)) },
+            text = { Text(stringResource(R.string.workout_cancel_dialog_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmCancel = false
+                        onDiscard()
+                    },
+                    modifier = Modifier.testTag(WorkoutTags.CANCEL_CONFIRM),
+                ) {
+                    Text(stringResource(R.string.workout_cancel_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmCancel = false },
+                    modifier = Modifier.testTag(WorkoutTags.CANCEL_DISMISS),
+                ) {
+                    Text(stringResource(R.string.workout_cancel_dismiss))
+                }
+            },
         )
     }
 

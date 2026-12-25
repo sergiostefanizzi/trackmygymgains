@@ -166,14 +166,13 @@ class WorkoutViewModelTest {
     }
 
     @Test
-    fun finishingClosesSessionAndEmitsItsId() = runTest {
+    fun finishingClosesSession() = runTest {
         val sessionId = sessions.startSession(dayId)
         val vm = WorkoutViewModel(sessionId, sessions, plans, newTimer())
 
         vm.finishWorkout()
 
-        assertEquals(sessionId, vm.sessionFinished.first())
-        assertNull(sessions.getOpenSession())
+        sessions.observeOpenSession().first { it == null }
         assertNotNull(sessions.observeSession(sessionId).first()!!.endedAt)
     }
 
@@ -257,6 +256,21 @@ class WorkoutViewModelTest {
         vm.finishWorkout()
 
         assertEquals(RestTimerState.Idle, timer.state.value)
+    }
+
+    @Test
+    fun discardingRemovesSessionAndSkipsRest() = runTest {
+        val timer = newTimer()
+        val sessionId = sessions.startSession(dayId)
+        val vm = WorkoutViewModel(sessionId, sessions, plans, timer)
+        vm.completeSet(exercises.first().id, 1, 80.0, 6, SetOutcome.BUFFER, 1).join()
+        timer.running()
+
+        vm.discardWorkout()
+
+        assertEquals(RestTimerState.Idle, timer.state.value)
+        sessions.observeOpenSession().first { it == null }
+        assertNull(sessions.observeSession(sessionId).first())
     }
 
     private fun WorkoutUiState.Ready.note(name: String) =

@@ -56,14 +56,12 @@ object HistoryTags {
 /** Stateful wrapper around [HistoryScreen]. */
 @Composable
 fun HistoryRoute(
-    onBack: () -> Unit,
     onOpenSummary: (sessionId: Long) -> Unit,
     viewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     HistoryScreen(
         state = state,
-        onBack = onBack,
         onOpenSummary = onOpenSummary,
         onDelete = viewModel::deleteSession,
     )
@@ -77,7 +75,6 @@ fun HistoryRoute(
 @Composable
 fun HistoryScreen(
     state: HistoryUiState,
-    onBack: () -> Unit,
     onOpenSummary: (sessionId: Long) -> Unit,
     onDelete: (sessionId: Long) -> Unit,
     zone: ZoneId = ZoneId.systemDefault(),
@@ -86,17 +83,7 @@ fun HistoryScreen(
     var pendingDelete by remember { mutableStateOf<Long?>(null) }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.history_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.history_back),
-                        )
-                    }
-                },
-            )
+            TopAppBar(title = { Text(stringResource(R.string.history_title)) })
         },
     ) { padding ->
         when (state) {

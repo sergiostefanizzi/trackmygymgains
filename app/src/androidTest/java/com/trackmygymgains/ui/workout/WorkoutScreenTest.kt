@@ -72,7 +72,6 @@ class WorkoutScreenTest {
             TrackMyGymGainsTheme {
                 WorkoutScreen(
                     state = state,
-                    onBack = {},
                     onSubmitSet = { id, n, l, r, o, rir -> submitted.calls += listOf(id, n, l, r, o, rir) },
                     onEditSet = { id, n -> submitted.edits += id to n },
                     onFinish = { submitted.finishes++ },
@@ -261,7 +260,6 @@ class WorkoutScreenTest {
             TrackMyGymGainsTheme {
                 WorkoutScreen(
                     state = state,
-                    onBack = {},
                     restState = rest,
                     onStartRest = { calls.manualStarts += it },
                     onRestAdjust = { calls.adjusts += it },
@@ -475,7 +473,6 @@ class WorkoutScreenTest {
             TrackMyGymGainsTheme {
                 WorkoutScreen(
                     state = noteState,
-                    onBack = {},
                     onSaveNote = { name, note -> savedNotes += name to note },
                 )
             }
@@ -570,7 +567,7 @@ class WorkoutScreenTest {
     fun noteDialogAndTextSurviveStateRestoration() {
         val restoration = StateRestorationTester(rule)
         restoration.setContent {
-            TrackMyGymGainsTheme { WorkoutScreen(state = ui(), onBack = {}) }
+            TrackMyGymGainsTheme { WorkoutScreen(state = ui()) }
         }
         rule.onNodeWithTag(WorkoutTags.NOTE).performClick()
         replaceNote("BOZZA")
@@ -586,5 +583,24 @@ class WorkoutScreenTest {
 
         rule.onNodeWithTag(WorkoutTags.LAST_PERFORMANCE).assertDoesNotExist()
         rule.onNodeWithTag(WorkoutTags.INCREASE_HINT).assertDoesNotExist()
+    }
+
+    @Test
+    fun cancelFromOverflowMenuAsksForConfirmation() {
+        var discards = 0
+        rule.setContent {
+            TrackMyGymGainsTheme { WorkoutScreen(state = ui(), onDiscard = { discards++ }) }
+        }
+
+        rule.onNodeWithTag(WorkoutTags.MENU).performClick()
+        rule.onNodeWithTag(WorkoutTags.CANCEL_SESSION).performClick()
+        rule.onNodeWithText(context.getString(R.string.workout_cancel_dialog_title)).assertIsDisplayed()
+        rule.onNodeWithTag(WorkoutTags.CANCEL_DISMISS).performClick()
+        assertEquals(0, discards)
+
+        rule.onNodeWithTag(WorkoutTags.MENU).performClick()
+        rule.onNodeWithTag(WorkoutTags.CANCEL_SESSION).performClick()
+        rule.onNodeWithTag(WorkoutTags.CANCEL_CONFIRM).performClick()
+        assertEquals(1, discards)
     }
 }

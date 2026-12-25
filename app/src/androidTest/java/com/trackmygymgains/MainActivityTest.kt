@@ -3,6 +3,12 @@ package com.trackmygymgains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.performScrollTo
+import com.trackmygymgains.ui.common.NoPlanTags
+import com.trackmygymgains.ui.navigation.BottomBarTags
+import com.trackmygymgains.ui.settings.SettingsTags
+import com.trackmygymgains.ui.workout.WorkoutTabTags
 import androidx.compose.ui.test.assertTextEquals
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.hasTestTag
@@ -47,12 +53,18 @@ class MainActivityTest {
     val chain: RuleChain = RuleChain.outerRule(containerRule).around(notificationPermission).around(composeRule)
 
     @Test
-    fun withoutPlanShowsOnboarding() {
+    fun withoutPlanShowsEmptyStateThatOpensImport() {
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodes(hasTestTag(ImportTags.PICK_FILE)).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(hasTestTag(NoPlanTags.IMPORT)).fetchSemanticsNodes().isNotEmpty()
         }
-        val label = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.import_pick_file)
-        composeRule.onNodeWithText(label).assertIsDisplayed()
+        composeRule.onNodeWithTag(NoPlanTags.IMPORT).performClick()
+
+        composeRule.onNodeWithTag(ImportTags.PICK_FILE).assertIsDisplayed()
+        composeRule.onNodeWithTag(BottomBarTags.SETTINGS).assertIsSelected()
+        composeRule.onNodeWithContentDescription(
+            InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.import_back),
+        ).performClick()
+        composeRule.onNodeWithTag(SettingsTags.IMPORT).assertIsDisplayed()
     }
 }
 
@@ -70,95 +82,98 @@ class MainActivityWithPlanTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    @Test
-    fun withPlanShowsHomeAndCanOpenImport() {
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodes(hasText("FULL BODY 1", substring = true)).fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("FULL BODY 1 · 7 esercizi").assertIsDisplayed()
+    private val dayTitle = "FULL BODY 1 · 7 esercizi"
+    private val firstDay = referencePlanExpected.first()
+    private val totalSets = firstDay.exercises.sumOf { it.sets }
 
-        composeRule.onNodeWithTag(HomeTags.MENU).performClick()
-        composeRule.onNodeWithTag(HomeTags.IMPORT_NEW).performClick()
+    @Test
+    fun allSectionsReachableAndImportOpensFromSettings() {
+        waitForText(dayTitle)
+        openSection(BottomBarTags.WORKOUT)
+        composeRule.onNodeWithTag(WorkoutTabTags.DAY_LIST).assertIsDisplayed()
+        openSection(BottomBarTags.HISTORY)
+        composeRule.onNodeWithTag(HistoryTags.EMPTY).assertIsDisplayed()
+        openSection(BottomBarTags.SETTINGS)
+        composeRule.onNodeWithTag(SettingsTags.IMPORT).performClick()
         composeRule.onNodeWithTag(ImportTags.PICK_FILE).assertIsDisplayed()
+        openSection(BottomBarTags.PLAN)
+        composeRule.onNodeWithText(dayTitle).assertIsDisplayed()
     }
 
     @Test
-    fun startWorkoutBackToHomeResumeThenCancel() {
-        val back = context.getString(R.string.workout_back)
-        val start = context.getString(R.string.home_start_workout)
-
-        waitForText("FULL BODY 1 · 7 esercizi")
-        composeRule.onAllNodesWithText(start).onFirst().performClick()
-
+    fun switchingSectionKeepsStackAndScrollAndReselectingPopsToRoot() {
+        waitForText(dayTitle)
+        composeRule.onNodeWithText(dayTitle, useUnmergedTree = true).performClick()
         waitForText("PULL UP")
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(firstDay.exercises.size)
 
-        composeRule.onAllNodes(hasTestTag(WorkoutTags.LOAD_FIELD)).onFirst().performTextInput("0")
-        composeRule.onAllNodes(hasTestTag(WorkoutTags.REPS_FIELD)).onFirst().performTextInput("6")
-        composeRule.onAllNodes(hasTestTag(WorkoutTags.SUBMIT)).onFirst().performClick()
+        openSection(BottomBarTags.HISTORY)
+        openSection(BottomBarTags.PLAN)
+        composeRule.onNodeWithTag(DayDetailTags.START).assertIsDisplayed()
+
+        openSection(BottomBarTags.PLAN)
+        composeRule.onNodeWithText(dayTitle).assertIsDisplayed()
+        composeRule.onNodeWithTag(DayDetailTags.START).assertDoesNotExist()
+    }
+
+    @Test
+    fun systemBackFromASectionRootGoesToTheStartSection() {
+        waitForText(dayTitle)
+        openSection(BottomBarTags.SETTINGS)
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(BottomBarTags.PLAN).assertIsSelected()
+        composeRule.onNodeWithText(dayTitle).assertIsDisplayed()
+    }
+
+    @Test
+    fun startFromPlanResumeThenCancelFromOverflow() {
+        startFromPlan()
+        logSet("0", "6")
         val summary = "1 · 0 kg × 6 · Buffer RIR 1"
         waitForText(summary)
-        composeRule.onNodeWithText("FULL BODY 1").assertIsDisplayed()
+        composeRule.onNodeWithTag(BottomBarTags.WORKOUT).assertIsSelected()
 
-        composeRule.onNodeWithContentDescription(back).performClick()
-        waitForTag(HomeTags.OPEN_SESSION)
+        openSection(BottomBarTags.PLAN)
         composeRule.onNodeWithTag(HomeTags.OPEN_SESSION).assertIsDisplayed()
-
         composeRule.onNodeWithTag(HomeTags.RESUME).performClick()
         waitForText(summary)
 
-        composeRule.onNodeWithContentDescription(back).performClick()
-        waitForTag(HomeTags.CANCEL_SESSION)
-        composeRule.onNodeWithTag(HomeTags.CANCEL_SESSION).performClick()
-        composeRule.onNodeWithTag(HomeTags.CANCEL_CONFIRM).performClick()
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodes(hasTestTag(HomeTags.OPEN_SESSION)).fetchSemanticsNodes().isEmpty()
-        }
-        composeRule.onAllNodesWithText(start).onFirst().assertIsEnabled()
+        composeRule.onNodeWithTag(WorkoutTags.MENU).performClick()
+        composeRule.onNodeWithTag(WorkoutTags.CANCEL_SESSION).performClick()
+        composeRule.onNodeWithTag(WorkoutTags.CANCEL_CONFIRM).performClick()
+        waitForTag(WorkoutTabTags.DAY_LIST)
+
+        openSection(BottomBarTags.PLAN)
+        composeRule.onNodeWithTag(HomeTags.OPEN_SESSION).assertDoesNotExist()
+        composeRule.onAllNodesWithText(context.getString(R.string.home_start_workout)).onFirst().assertIsEnabled()
     }
 
     @Test
-    fun finishWorkoutShowsSummaryAndBackToHomeClosesSession() {
-        val start = context.getString(R.string.home_start_workout)
-        val totalSets = referencePlanExpected.first().exercises.sumOf { it.sets }
-
-        waitForText("FULL BODY 1 · 7 esercizi")
-        composeRule.onAllNodesWithText(start).onFirst().performClick()
-        waitForText("PULL UP")
-
-        composeRule.onAllNodes(hasTestTag(WorkoutTags.LOAD_FIELD)).onFirst().performTextInput("80")
-        composeRule.onAllNodes(hasTestTag(WorkoutTags.REPS_FIELD)).onFirst().performTextInput("8")
-        composeRule.onAllNodes(hasTestTag(WorkoutTags.SUBMIT)).onFirst().performClick()
+    fun finishShowsSummaryThenDayListAndSecondWorkoutStartsClean() {
+        startFromPlan()
+        logSet("80", "8")
         waitForText("1 · 80 kg × 8 · Buffer RIR 1")
+        finishAndLeaveSummary()
 
-        // The finish button is the item after the 7 exercise cards; lazy items are not composed until scrolled.
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(referencePlanExpected.first().exercises.size)
-        composeRule.onNodeWithTag(WorkoutTags.FINISH).performClick()
-        composeRule.onNodeWithTag(WorkoutTags.FINISH_CONFIRM).performClick()
+        composeRule.onNodeWithTag(BottomBarTags.WORKOUT).assertIsSelected()
+        composeRule.onNodeWithTag(WorkoutTabTags.DAY_LIST).assertIsDisplayed()
+        composeRule.onAllNodesWithText(context.getString(R.string.home_start_workout)).onFirst().performClick()
 
-        waitForTag(SummaryTags.HOME)
-        composeRule.onNodeWithText("1/$totalSets serie").assertIsDisplayed()
-
-        // Summary list: header, one card per exercise, then the home button.
-        composeRule.onNode(hasScrollToIndexAction())
-            .performScrollToIndex(referencePlanExpected.first().exercises.size + 1)
-        composeRule.onNodeWithTag(SummaryTags.HOME).performClick()
-        waitForText("FULL BODY 1 · 7 esercizi")
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodes(hasTestTag(HomeTags.OPEN_SESSION)).fetchSemanticsNodes().isEmpty()
-        }
-        composeRule.onAllNodesWithText(start).onFirst().assertIsEnabled()
+        waitForText("PULL UP")
+        composeRule.onNodeWithTag(WorkoutTags.SET_SUMMARY).assertDoesNotExist()
+        logSet("82", "7")
+        waitForText("1 · 82 kg × 7 · Buffer RIR 1")
+        finishAndLeaveSummary()
+        composeRule.onNodeWithTag(WorkoutTabTags.DAY_LIST).assertIsDisplayed()
     }
 
     @Test
     fun loggingSetShowsRestBannerAndSkipHidesIt() {
-        val start = context.getString(R.string.home_start_workout)
-        waitForText("FULL BODY 1 · 7 esercizi")
-        composeRule.onAllNodesWithText(start).onFirst().performClick()
-        waitForText("PULL UP")
-
-        composeRule.onAllNodes(hasTestTag(WorkoutTags.LOAD_FIELD)).onFirst().performTextInput("80")
-        composeRule.onAllNodes(hasTestTag(WorkoutTags.REPS_FIELD)).onFirst().performTextInput("6")
-        composeRule.onAllNodes(hasTestTag(WorkoutTags.SUBMIT)).onFirst().performClick()
+        startFromPlan()
+        logSet("80", "6")
 
         waitForTag(WorkoutTags.REST_BANNER)
         composeRule.onNodeWithTag(WorkoutTags.REST_LABEL).assertTextEquals("PULL UP")
@@ -174,38 +189,20 @@ class MainActivityWithPlanTest {
 
     @Test
     fun finishedWorkoutIsInHistoryAndSummaryFromHistoryGoesBackToIt() {
-        val start = context.getString(R.string.home_start_workout)
-        val summaryBack = context.getString(R.string.summary_back)
-        val totalSets = referencePlanExpected.first().exercises.sumOf { it.sets }
-        val summaryButtonIndex = referencePlanExpected.first().exercises.size + 1
-
-        waitForText("FULL BODY 1 · 7 esercizi")
-        composeRule.onAllNodesWithText(start).onFirst().performClick()
-        waitForText("PULL UP")
-        composeRule.onAllNodes(hasTestTag(WorkoutTags.LOAD_FIELD)).onFirst().performTextInput("80")
-        composeRule.onAllNodes(hasTestTag(WorkoutTags.REPS_FIELD)).onFirst().performTextInput("8")
-        composeRule.onAllNodes(hasTestTag(WorkoutTags.SUBMIT)).onFirst().performClick()
+        startFromPlan()
+        logSet("80", "8")
         waitForText("1 · 80 kg × 8 · Buffer RIR 1")
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(referencePlanExpected.first().exercises.size)
-        composeRule.onNodeWithTag(WorkoutTags.FINISH).performClick()
-        composeRule.onNodeWithTag(WorkoutTags.FINISH_CONFIRM).performClick()
+        finishAndLeaveSummary()
 
-        waitForText(context.getString(R.string.summary_title))
-        composeRule.onNodeWithText("1/$totalSets serie").assertIsDisplayed()
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(summaryButtonIndex)
-        composeRule.onNodeWithTag(SummaryTags.HOME).performClick()
-        waitForText("FULL BODY 1 · 7 esercizi")
-
-        composeRule.onNodeWithTag(HomeTags.MENU).performClick()
-        composeRule.onNodeWithTag(HomeTags.HISTORY).performClick()
+        openSection(BottomBarTags.HISTORY)
         waitForTag(HistoryTags.CARD)
         composeRule.onNodeWithText("FULL BODY 1").assertIsDisplayed()
         composeRule.onNodeWithText("1/$totalSets serie").assertIsDisplayed()
 
         composeRule.onNodeWithTag(HistoryTags.CARD).performClick()
         waitForText(context.getString(R.string.summary_title))
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(summaryButtonIndex)
-        composeRule.onNodeWithText(summaryBack).assertIsDisplayed()
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(firstDay.exercises.size + 1)
+        composeRule.onNodeWithText(context.getString(R.string.summary_back)).assertIsDisplayed()
         composeRule.onNodeWithTag(SummaryTags.HOME).performClick()
 
         waitForTag(HistoryTags.CARD)
@@ -215,7 +212,6 @@ class MainActivityWithPlanTest {
     @Test
     fun dayDetailDoesNotStartASessionUntilAsked() {
         val back = context.getString(R.string.workout_back)
-        val dayTitle = "FULL BODY 1 · 7 esercizi"
 
         waitForText(dayTitle)
         composeRule.onNodeWithText(dayTitle, useUnmergedTree = true).performClick()
@@ -226,13 +222,45 @@ class MainActivityWithPlanTest {
 
         composeRule.onNodeWithText(dayTitle, useUnmergedTree = true).performClick()
         waitForText("PULL UP")
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(referencePlanExpected.first().exercises.size)
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(firstDay.exercises.size)
         composeRule.onNodeWithTag(DayDetailTags.START).performClick()
         waitForTag(WorkoutTags.LOAD_FIELD)
+        composeRule.onNodeWithTag(BottomBarTags.WORKOUT).assertIsSelected()
 
-        composeRule.onNodeWithContentDescription(back).performClick()
-        waitForTag(HomeTags.OPEN_SESSION)
+        // The plan section is back at its root.
+        openSection(BottomBarTags.PLAN)
         composeRule.onNodeWithTag(HomeTags.OPEN_SESSION).assertIsDisplayed()
+    }
+
+    private fun startFromPlan() {
+        waitForText(dayTitle)
+        composeRule.onAllNodesWithText(context.getString(R.string.home_start_workout)).onFirst().performClick()
+        waitForText("PULL UP")
+    }
+
+    private fun logSet(load: String, reps: String) {
+        composeRule.onAllNodes(hasTestTag(WorkoutTags.LOAD_FIELD)).onFirst().performScrollTo().performTextInput(load)
+        composeRule.onAllNodes(hasTestTag(WorkoutTags.REPS_FIELD)).onFirst().performScrollTo().performTextInput(reps)
+        composeRule.onAllNodes(hasTestTag(WorkoutTags.SUBMIT)).onFirst().performScrollTo().performClick()
+    }
+
+    private fun finishAndLeaveSummary() {
+        // The finish button is the item after the exercise cards; lazy items are not composed until scrolled.
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(firstDay.exercises.size)
+        composeRule.onNodeWithTag(WorkoutTags.FINISH).performClick()
+        composeRule.onNodeWithTag(WorkoutTags.FINISH_CONFIRM).performClick()
+
+        waitForText(context.getString(R.string.summary_title))
+        composeRule.onNodeWithText("1/$totalSets serie").assertIsDisplayed()
+        // Summary list: header, one card per exercise, then the button.
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(firstDay.exercises.size + 1)
+        composeRule.onNodeWithTag(SummaryTags.HOME).performClick()
+        waitForTag(WorkoutTabTags.DAY_LIST)
+    }
+
+    private fun openSection(tag: String) {
+        composeRule.onNodeWithTag(tag).performClick()
+        composeRule.waitForIdle()
     }
 
     private fun waitForText(text: String) {
@@ -245,5 +273,28 @@ class MainActivityWithPlanTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class MainActivityWithOpenSessionTest {
+
+    private val containerRule = InMemoryContainerRule(
+        ParsedPlan(REFERENCE_SHEET_NAME, referencePlanExpected, emptyList()),
+        seedOpenSession = true,
+    )
+    private val notificationPermission = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+    private val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @get:Rule
+    val chain: RuleChain = RuleChain.outerRule(containerRule).around(notificationPermission).around(composeRule)
+
+    @Test
+    fun startsOnTheWorkoutSection() {
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(hasTestTag(WorkoutTags.MENU)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag(BottomBarTags.WORKOUT).assertIsSelected()
+        composeRule.onNodeWithText("PULL UP").assertIsDisplayed()
     }
 }

@@ -13,6 +13,7 @@ import com.trackmygymgains.R
 import com.trackmygymgains.data.repo.PlannedExercise
 import com.trackmygymgains.data.repo.WorkoutDay
 import com.trackmygymgains.data.repo.WorkoutPlan
+import com.trackmygymgains.ui.common.NoPlanTags
 import com.trackmygymgains.ui.theme.TrackMyGymGainsTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -47,8 +48,7 @@ class HomeScreenTest {
         var imported = 0
         val started = mutableListOf<Long>()
         val opened = mutableListOf<Long>()
-        val resumed = mutableListOf<Long>()
-        val cancelled = mutableListOf<Long>()
+        var resumed = 0
     }
 
     private fun setContent(state: HomeUiState, calls: Calls) {
@@ -56,28 +56,31 @@ class HomeScreenTest {
             TrackMyGymGainsTheme {
                 HomeScreen(
                     state = state,
-                    onImportNew = { calls.imported++ },
-                    onOpenHistory = {},
+                    onImport = { calls.imported++ },
                     onStartDay = { calls.started += it },
                     onOpenDay = { calls.opened += it },
-                    onResumeSession = { calls.resumed += it },
-                    onCancelSession = { calls.cancelled += it },
+                    onResumeSession = { calls.resumed++ },
                 )
             }
         }
     }
 
     @Test
-    fun showsPlanNameDaysAndImportMenu() {
-        val calls = Calls()
-        setContent(HomeUiState.Content(plan), calls)
+    fun showsPlanNameAndDays() {
+        setContent(HomeUiState.Content(plan), Calls())
 
         rule.onNodeWithText("Scheda test").assertIsDisplayed()
         rule.onNodeWithText("FULL BODY 1 · 7 esercizi").assertIsDisplayed()
         rule.onNodeWithText("FULL BODY 2 · 1 esercizio").assertIsDisplayed()
+    }
 
-        rule.onNodeWithTag(HomeTags.MENU).performClick()
-        rule.onNodeWithText(context.getString(R.string.home_import_new)).performClick()
+    @Test
+    fun noPlanShowsEmptyStateThatOpensImport() {
+        val calls = Calls()
+        setContent(HomeUiState.NoPlan, calls)
+
+        rule.onNodeWithText(context.getString(R.string.no_plan_text)).assertIsDisplayed()
+        rule.onNodeWithTag(NoPlanTags.IMPORT).performClick()
         assertEquals(1, calls.imported)
     }
 
@@ -147,22 +150,7 @@ class HomeScreenTest {
         ).assertIsDisplayed()
 
         rule.onNodeWithTag(HomeTags.RESUME).performClick()
-        assertEquals(listOf(42L), calls.resumed)
-    }
-
-    @Test
-    fun cancelAsksForConfirmationBeforeDiscarding() {
-        val calls = Calls()
-        setContent(HomeUiState.Content(plan, openSession), calls)
-
-        rule.onNodeWithTag(HomeTags.CANCEL_SESSION).performClick()
-        rule.onNodeWithText(context.getString(R.string.home_cancel_dialog_title)).assertIsDisplayed()
-        rule.onNodeWithTag(HomeTags.CANCEL_DISMISS).performClick()
-        assertEquals(emptyList<Long>(), calls.cancelled)
-
-        rule.onNodeWithTag(HomeTags.CANCEL_SESSION).performClick()
-        rule.onNodeWithTag(HomeTags.CANCEL_CONFIRM).performClick()
-        assertEquals(listOf(42L), calls.cancelled)
+        assertEquals(1, calls.resumed)
     }
 
     @Test
