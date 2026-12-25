@@ -98,6 +98,7 @@ class EditExerciseSheetTest {
         waitForSheetClosed()
 
         waitFor(hasText("10-12"))
+        waitFor(hasText("presa larga"))
         rule.onNodeWithText("presa larga").assertIsDisplayed()
         rule.onNodeWithText("4-6").assertDoesNotExist()
     }
