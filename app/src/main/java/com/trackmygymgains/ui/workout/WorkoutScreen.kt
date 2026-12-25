@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -21,10 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
 import java.time.Year
 import java.time.ZoneId
 import androidx.compose.material3.AlertDialog
@@ -183,7 +180,7 @@ fun WorkoutScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
+                            painterResource(R.drawable.ic_arrow_back),
                             contentDescription = stringResource(R.string.workout_back),
                         )
                     }
@@ -348,7 +345,7 @@ private fun ExerciseCard(
                     modifier = Modifier.testTag(WorkoutTags.INCREASE_HINT),
                 ) {
                     Icon(
-                        Icons.Filled.Info,
+                        painterResource(R.drawable.ic_info),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.tertiary,
                     )
@@ -450,7 +447,7 @@ private fun ExerciseNote(note: String?, onEdit: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             Icon(
-                Icons.Filled.Edit,
+                painterResource(R.drawable.ic_edit),
                 contentDescription = stringResource(R.string.workout_note_edit),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
