@@ -22,6 +22,7 @@ import com.trackmygymgains.testing.InMemoryContainerRule
 import com.trackmygymgains.testing.REFERENCE_SHEET_NAME
 import com.trackmygymgains.testing.referencePlanExpected
 import com.trackmygymgains.ui.common.NoPlanTags
+import com.trackmygymgains.ui.day.DayDetailTags
 import com.trackmygymgains.ui.history.HistoryTags
 import com.trackmygymgains.ui.importplan.ImportTags
 import com.trackmygymgains.ui.navigation.BottomBarTags
@@ -89,30 +90,23 @@ class MainActivityRobolectricTest {
 
     @Test
     fun importShowsTheResultOnceAboveTheBottomBar() {
-        Robolectric.setupContentProvider(FakeDocProvider::class.java, FILES_AUTHORITY)
-        FakeDocProvider.docs = mapOf("a" to FakeDocProvider.Doc("scheda.xlsx", referenceSheetXlsx(), virtual = false))
-        waitForTag(NoPlanTags.IMPORT)
-        composeRule.onNodeWithTag(NoPlanTags.IMPORT).performClick()
-        waitForTag(ImportTags.PICK_FILE)
-        composeRule.onNodeWithTag(ImportTags.PICK_FILE).performClick()
-        composeRule.runOnUiThread {
-            val shadow = shadowOf(composeRule.activity)
-            shadow.receiveResult(
-                shadow.nextStartedActivityForResult.intent,
-                Activity.RESULT_OK,
-                Intent().setData(Uri.parse("content://$FILES_AUTHORITY/doc/a")),
-            )
-        }
-        waitForTag(ImportTags.CONFIRM)
-        composeRule.onNodeWithTag(ImportTags.CONFIRM).performClick()
-
-        val message = hasText("Scheda importata", substring = true)
-        composeRule.waitUntil(5_000) { composeRule.onAllNodes(message).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onAllNodes(message).assertCountEquals(1)
+        importReferenceSheet()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(importedMessage()).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onAllNodes(importedMessage()).assertCountEquals(1)
         composeRule.onNodeWithTag(BottomBarTags.PLAN).assertIsSelected()
-        val snackbar = composeRule.onNode(message).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val snackbar = composeRule.onNode(importedMessage()).assertIsDisplayed().getUnclippedBoundsInRoot()
         val bar = composeRule.onNodeWithTag(BottomBarTags.PLAN).getUnclippedBoundsInRoot()
         assertTrue(snackbar.bottom <= bar.top)
+        FakeDocProvider.docs = emptyMap()
+    }
+
+    @Test
+    fun importedMessageIsDismissedWhenADayOpens() {
+        importReferenceSheet()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(importedMessage()).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText(referencePlanExpected.first().name).performClick()
+        waitForTag(DayDetailTags.START)
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(importedMessage()).fetchSemanticsNodes().isEmpty() }
         FakeDocProvider.docs = emptyMap()
     }
 
@@ -132,6 +126,27 @@ class MainActivityRobolectricTest {
             assertEquals(mode, containerRule.container!!.themeStore.mode.value)
         }
     }
+
+    private fun importReferenceSheet() {
+        Robolectric.setupContentProvider(FakeDocProvider::class.java, FILES_AUTHORITY)
+        FakeDocProvider.docs = mapOf("a" to FakeDocProvider.Doc("scheda.xlsx", referenceSheetXlsx(), virtual = false))
+        waitForTag(NoPlanTags.IMPORT)
+        composeRule.onNodeWithTag(NoPlanTags.IMPORT).performClick()
+        waitForTag(ImportTags.PICK_FILE)
+        composeRule.onNodeWithTag(ImportTags.PICK_FILE).performClick()
+        composeRule.runOnUiThread {
+            val shadow = shadowOf(composeRule.activity)
+            shadow.receiveResult(
+                shadow.nextStartedActivityForResult.intent,
+                Activity.RESULT_OK,
+                Intent().setData(Uri.parse("content://$FILES_AUTHORITY/doc/a")),
+            )
+        }
+        waitForTag(ImportTags.CONFIRM)
+        composeRule.onNodeWithTag(ImportTags.CONFIRM).performClick()
+    }
+
+    private fun importedMessage() = hasText("Scheda importata", substring = true)
 
     private fun waitForTag(tag: String) {
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }

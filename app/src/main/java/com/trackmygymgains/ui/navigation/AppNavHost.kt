@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.trackmygymgains.TrackMyGymGainsApp
 import com.trackmygymgains.ui.day.DayDetailViewModel
@@ -83,6 +84,11 @@ fun AppNavHost() {
     val scope = rememberCoroutineScope()
     val showMessage: (String) -> Unit = { message ->
         scope.launch { snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Long) }
+    }
+    // A message from the import must not cover the "Inizia allenamento" button of a day opened right after it.
+    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == Routes.DAY) snackbarHostState.currentSnackbarData?.dismiss()
     }
     // This scaffold owns the bottom bar and the navigation-bar inset; the screens handle the top ones.
     Scaffold(

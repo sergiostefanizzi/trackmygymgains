@@ -18,7 +18,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -112,7 +111,7 @@ internal fun AppBottomBar(navController: NavController, workoutOpen: Boolean) {
                         Icon(iconPainter, contentDescription = null)
                     }
                 },
-                label = { Text(stringResource(section.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(stringResource(section.label)) },
                 alwaysShowLabel = true,
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,

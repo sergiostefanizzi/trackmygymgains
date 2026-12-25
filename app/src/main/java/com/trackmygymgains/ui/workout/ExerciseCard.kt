@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -185,6 +186,18 @@ private fun IncreaseHint(showChips: Boolean, selected: Double?, onIncrement: (Do
                             label = {
                                 Text(stringResource(label), style = MaterialTheme.typography.titleSmall)
                             },
+                            // The check mark shows the selection without relying on colour alone.
+                            leadingIcon = if (selected == kg) {
+                                {
+                                    Icon(
+                                        painterResource(R.drawable.ic_check),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = colors.surface,
                                 labelColor = colors.onSurface,
@@ -294,7 +307,8 @@ internal val SET_BADGE_SIZE = 28.dp
 internal fun SetNumberBadge(number: Int, container: Color, content: Color) {
     Box(
         Modifier
-            .size(SET_BADGE_SIZE)
+            // At least the badge size, so that a number grows with large fonts instead of overflowing.
+            .defaultMinSize(SET_BADGE_SIZE, SET_BADGE_SIZE)
             .background(container, CircleShape)
             .border(1.dp, if (container == Color.Transparent) MaterialTheme.colorScheme.outlineVariant else container, CircleShape)
             .clearAndSetSemantics {},

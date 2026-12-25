@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.trackmygymgains.R
 import com.trackmygymgains.timer.RestTimerState
@@ -55,8 +54,6 @@ internal fun RestBanner(
                         Text(
                             it,
                             style = MaterialTheme.typography.titleMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).testTag(WorkoutTags.REST_LABEL),
                         )
                     }
