@@ -1,6 +1,10 @@
 package com.trackmygymgains.ui.summary
 
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +18,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 class SummaryScreenTest {
@@ -41,27 +48,50 @@ class SummaryScreenTest {
         ),
     )
 
+    private fun awaitRows(count: Int) {
+        rule.waitUntil(5_000) {
+            rule.onAllNodes(hasTestTag(SummaryTags.SET_ROW)).fetchSemanticsNodes().size == count
+        }
+    }
+
     @Test
     fun showsDayDurationSetsTotalAndExerciseLines() {
         rule.setContent { TrackMyGymGainsTheme { SummaryScreen(state = state(), onHome = {}) } }
+        rule.waitUntil(5_000) {
+            rule.onAllNodes(hasTestTag(SummaryTags.DURATION)).fetchSemanticsNodes().isNotEmpty()
+        }
 
         rule.onNodeWithText("FULL BODY 1").assertIsDisplayed()
+        rule.onNodeWithTag(SummaryTags.DATE).assertIsDisplayed()
         rule.onNodeWithTag(SummaryTags.DURATION).assertIsDisplayed()
-        rule.onNodeWithText("Durata: 1 h 05 min").assertIsDisplayed()
-        rule.onNodeWithText("2/5 serie").assertIsDisplayed()
+        rule.onNodeWithTag(SummaryTags.DURATION).assert(hasText("1 h 05 min"))
+        rule.onNodeWithTag(SummaryTags.SETS_TOTAL).assert(hasText("2/5"))
         rule.onNodeWithText("PULL UP").assertIsDisplayed()
         rule.onNodeWithText("2 serie").assertIsDisplayed()
         rule.onNodeWithText("0 serie").assertIsDisplayed()
-        rule.onNodeWithText("82,5 kg × 6 · Buffer RIR 2").assertIsDisplayed()
-        rule.onNodeWithText("80 kg × 5 · Cedimento").assertIsDisplayed()
+        rule.onNodeWithText("82,5 kg × 6").assertIsDisplayed()
+        rule.onNodeWithText("Buffer RIR 2").assertIsDisplayed()
+        rule.onNodeWithText("80 kg × 5").assertIsDisplayed()
+        rule.onNodeWithText("Cedimento").assertIsDisplayed()
         rule.onNodeWithText("Nessuna serie registrata").assertIsDisplayed()
+    }
+
+    @Test
+    fun setRowsKeepNumberLoadRepsAndOutcomeTogether() {
+        rule.setContent { TrackMyGymGainsTheme { SummaryScreen(state = state(), onHome = {}) } }
+        awaitRows(2)
+
+        rule.onAllNodes(hasTestTag(SummaryTags.SET_ROW))[0]
+            .assert(hasText("82,5 kg × 6") and hasText("Buffer RIR 2"))
+        rule.onAllNodes(hasTestTag(SummaryTags.SET_ROW))[1]
+            .assert(hasText("80 kg × 5") and hasText("Cedimento"))
     }
 
     @Test
     fun importedSummaryHidesDurationAndShowsDateNotesAndMissingRir() {
         val imported = state().copy(
             imported = true,
-            startedAt = java.time.Instant.parse("2026-10-13T12:00:00Z").toEpochMilli(),
+            startedAt = Instant.parse("2026-10-13T12:00:00Z").toEpochMilli(),
             exercises = listOf(
                 SummaryExercise(
                     pullUp,
@@ -76,23 +106,39 @@ class SummaryScreenTest {
         )
         rule.setContent {
             TrackMyGymGainsTheme {
-                SummaryScreen(state = imported, onHome = {}, zone = java.time.ZoneOffset.UTC, locale = java.util.Locale.ITALIAN)
+                SummaryScreen(state = imported, onHome = {}, zone = ZoneOffset.UTC, locale = Locale.ITALIAN)
             }
+        }
+        rule.waitUntil(5_000) {
+            rule.onAllNodes(hasTestTag(SummaryTags.DATE)).fetchSemanticsNodes().isNotEmpty()
         }
 
         rule.onNodeWithTag(SummaryTags.DURATION).assertDoesNotExist()
-        rule.onNodeWithText("mar 13 ott 2026").assertIsDisplayed()
+        rule.onNodeWithTag(SummaryTags.DATE).assert(hasText("mar 13 ott 2026"))
         rule.onNodeWithText("Importato dalla scheda").assertIsDisplayed()
-        rule.onNodeWithText("40 kg × 6 · Buffer RIR n/d").assertIsDisplayed()
-        rule.onNodeWithText("40 kg × 5 · Buffer RIR 0").assertIsDisplayed()
-        rule.onNodeWithText("Nota: ottima giornata").assertIsDisplayed()
+        rule.onNodeWithText("40 kg × 6").assertIsDisplayed()
+        rule.onNodeWithText("Buffer RIR n/d").assertIsDisplayed()
+        rule.onNodeWithText("Buffer RIR 0").assertIsDisplayed()
+        rule.onNodeWithText("ottima giornata").assertIsDisplayed()
         rule.onNodeWithText("DISTENSIONI").assertIsDisplayed()
-        rule.onNodeWithText("Nota: saltato per il ginocchio").assertIsDisplayed()
+        rule.onNodeWithText("saltato per il ginocchio").assertIsDisplayed()
+    }
+
+    @Test
+    fun setRowsAreNumberedInOrderAndOnePerSet() {
+        rule.setContent { TrackMyGymGainsTheme { SummaryScreen(state = state(), onHome = {}) } }
+        awaitRows(2)
+
+        rule.onAllNodes(hasTestTag(SummaryTags.SET_ROW)).assertCountEquals(2)
+        rule.onAllNodes(hasTestTag(SummaryTags.EXERCISE_CARD)).assertCountEquals(2)
+        rule.onAllNodes(hasTestTag(SummaryTags.SET_ROW))[0].assert(hasText("1"))
+        rule.onAllNodes(hasTestTag(SummaryTags.SET_ROW))[1].assert(hasText("2"))
     }
 
     @Test
     fun exerciseCardsDoNotShowThePlannedValuesOfTheCurrentPlan() {
         rule.setContent { TrackMyGymGainsTheme { SummaryScreen(state = state(), onHome = {}) } }
+        awaitRows(2)
 
         rule.onNodeWithText("2/3 serie").assertDoesNotExist()
         rule.onNodeWithText("0/2 serie").assertDoesNotExist()
@@ -105,6 +151,9 @@ class SummaryScreenTest {
         var homeCalls = 0
         rule.setContent {
             TrackMyGymGainsTheme { SummaryScreen(state = state(), onHome = { homeCalls++ }) }
+        }
+        rule.waitUntil(5_000) {
+            rule.onAllNodes(hasTestTag(SummaryTags.HOME)).fetchSemanticsNodes().isNotEmpty()
         }
 
         rule.onNodeWithText("Fine").assertIsDisplayed()

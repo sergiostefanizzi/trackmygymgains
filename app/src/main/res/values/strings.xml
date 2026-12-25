@@ -156,11 +156,12 @@
     <string name="summary_duration">Durata: %1$s</string>
     <string name="summary_sets_done">%1$d/%2$d serie</string>
     <string name="summary_no_sets">Nessuna serie registrata</string>
-    <string name="summary_set_buffer">%1$s kg × %2$d · Buffer RIR %3$d</string>
-    <string name="summary_set_buffer_no_rir">%1$s kg × %2$d · Buffer RIR n/d</string>
     <string name="summary_imported">Importato dalla scheda</string>
-    <string name="summary_note">Nota: %1$s</string>
-    <string name="summary_set_failure">%1$s kg × %2$d · Cedimento</string>
+    <string name="summary_load_reps">%1$s kg × %2$d</string>
+    <string name="summary_sets_fraction">%1$d/%2$d</string>
+    <string name="summary_label_date">Data</string>
+    <string name="summary_label_duration">Durata</string>
+    <string name="summary_label_sets">Serie</string>
     <string name="summary_home">Fine</string>
     <string name="summary_back">Indietro</string>
 

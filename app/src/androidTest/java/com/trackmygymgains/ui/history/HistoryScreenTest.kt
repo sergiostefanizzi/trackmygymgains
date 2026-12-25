@@ -1,9 +1,11 @@
 package com.trackmygymgains.ui.history
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -64,9 +66,25 @@ class HistoryScreenTest {
         }
     }
 
+    private fun awaitTag(tag: String) {
+        rule.waitUntil(5_000) {
+            rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun item(id: Long, dayName: String, startedAt: String) = HistoryItem(
+        sessionId = id,
+        dayName = dayName,
+        startedAt = Instant.parse(startedAt).toEpochMilli(),
+        durationMillis = 45 * 60_000L,
+        doneSets = 1,
+        plannedSets = 4,
+    )
+
     @Test
     fun showsDateDayDurationAndSetsOfEachCard() {
         setContent(HistoryUiState.Content(items), Calls())
+        awaitTag(HistoryTags.CARD)
 
         rule.onAllNodes(hasTestTag(HistoryTags.CARD)).assertCountEquals(2)
         rule.onNodeWithText("ven 27 nov · 18:30").assertIsDisplayed()
@@ -75,6 +93,31 @@ class HistoryScreenTest {
         rule.onNodeWithText("2/18 serie").assertIsDisplayed()
         rule.onNodeWithText("FULL BODY 2").assertIsDisplayed()
         rule.onNodeWithText("3 serie").assertIsDisplayed()
+    }
+
+    @Test
+    fun workoutsOfOneMonthShareOneHeader() {
+        setContent(HistoryUiState.Content(items), Calls())
+        awaitTag(HistoryTags.MONTH)
+
+        rule.onAllNodes(hasTestTag(HistoryTags.MONTH)).assertCountEquals(1)
+        rule.onNodeWithTag(HistoryTags.MONTH).assert(hasText("Novembre 2026"))
+    }
+
+    @Test
+    fun monthHeadersFollowNewestFirstAndSplitAtTheYearChange() {
+        val newestFirst = listOf(
+            item(10, "FULL BODY 1", "2027-01-05T10:00:00Z"),
+            item(11, "FULL BODY 2", "2026-12-28T10:00:00Z"),
+            item(12, "FULL BODY 3", "2026-12-03T10:00:00Z"),
+        )
+        setContent(HistoryUiState.Content(newestFirst), Calls())
+        awaitTag(HistoryTags.MONTH)
+
+        rule.onAllNodes(hasTestTag(HistoryTags.MONTH)).assertCountEquals(2)
+        rule.onAllNodes(hasTestTag(HistoryTags.MONTH))[0].assert(hasText("Gennaio 2027"))
+        rule.onAllNodes(hasTestTag(HistoryTags.MONTH))[1].assert(hasText("Dicembre 2026"))
+        rule.onAllNodes(hasTestTag(HistoryTags.CARD)).assertCountEquals(3)
     }
 
     @Test
@@ -89,6 +132,7 @@ class HistoryScreenTest {
             imported = true,
         )
         setContent(HistoryUiState.Content(listOf(imported)), Calls())
+        awaitTag(HistoryTags.CARD)
 
         rule.onNodeWithText("mar 13 ott 2026").assertIsDisplayed()
         rule.onNodeWithText("Importato").assertIsDisplayed()
@@ -99,6 +143,7 @@ class HistoryScreenTest {
     @Test
     fun appCardHasNoImportedLabel() {
         setContent(HistoryUiState.Content(items), Calls())
+        awaitTag(HistoryTags.CARD)
 
         rule.onNodeWithTag(HistoryTags.IMPORTED).assertDoesNotExist()
     }
@@ -106,6 +151,7 @@ class HistoryScreenTest {
     @Test
     fun emptyStateWhenNothingFinished() {
         setContent(HistoryUiState.Content(emptyList()), Calls())
+        awaitTag(HistoryTags.EMPTY)
 
         rule.onNodeWithTag(HistoryTags.EMPTY).assertIsDisplayed()
         rule.onNodeWithText("Ancora nessun allenamento").assertIsDisplayed()
@@ -116,6 +162,7 @@ class HistoryScreenTest {
     fun tappingCardOpensItsSummary() {
         val calls = Calls()
         setContent(HistoryUiState.Content(items), calls)
+        awaitTag(HistoryTags.CARD)
 
         rule.onAllNodes(hasTestTag(HistoryTags.CARD))[0].performClick()
         rule.onAllNodes(hasTestTag(HistoryTags.CARD))[1].performClick()
@@ -128,6 +175,7 @@ class HistoryScreenTest {
     fun deleteDialogDismissKeepsSession() {
         val calls = Calls()
         setContent(HistoryUiState.Content(items), calls)
+        awaitTag(HistoryTags.DELETE)
 
         rule.onAllNodes(hasTestTag(HistoryTags.DELETE)).onFirst().performClick()
         rule.onNodeWithText("Eliminare l'allenamento?").assertIsDisplayed()
@@ -143,6 +191,7 @@ class HistoryScreenTest {
     fun deleteDialogConfirmDeletesThatSession() {
         val calls = Calls()
         setContent(HistoryUiState.Content(items), calls)
+        awaitTag(HistoryTags.DELETE)
 
         rule.onAllNodes(hasTestTag(HistoryTags.DELETE)).onFirst().performClick()
         rule.onNodeWithTag(HistoryTags.DELETE_CONFIRM).performClick()

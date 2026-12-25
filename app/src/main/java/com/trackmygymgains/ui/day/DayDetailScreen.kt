@@ -1,6 +1,5 @@
 package com.trackmygymgains.ui.day
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,13 +35,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trackmygymgains.R
 import com.trackmygymgains.ui.common.NoteRow
 import com.trackmygymgains.ui.common.StartWorkoutLabel
+import com.trackmygymgains.ui.common.TargetValue
 import com.trackmygymgains.ui.common.dayCountsLabel
 import com.trackmygymgains.ui.common.formatRest
 import com.trackmygymgains.ui.workout.LastPerformanceLine
@@ -224,18 +223,5 @@ private fun DayExerciseCard(ui: DayExerciseUi, onEdit: (() -> Unit)?) {
                 NoteRow(it, stringResource(R.string.day_note), Modifier.testTag(DayDetailTags.NOTE))
             }
         }
-    }
-}
-
-/** A small label above its value, read together by screen readers. */
-@Composable
-private fun TargetValue(@StringRes label: Int, value: String) {
-    Column(Modifier.semantics(mergeDescendants = true) {}) {
-        Text(
-            stringResource(label),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(value, style = MaterialTheme.typography.titleMedium)
     }
 }

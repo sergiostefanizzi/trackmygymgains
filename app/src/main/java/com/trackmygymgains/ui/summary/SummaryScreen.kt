@@ -3,15 +3,19 @@ package com.trackmygymgains.ui.summary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -23,12 +27,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trackmygymgains.R
 import com.trackmygymgains.data.model.SetOutcome
 import com.trackmygymgains.data.repo.LoggedSet
+import com.trackmygymgains.ui.common.NoteRow
+import com.trackmygymgains.ui.common.TargetValue
 import com.trackmygymgains.ui.common.formatDuration
 import com.trackmygymgains.ui.common.formatSessionDate
 import com.trackmygymgains.ui.workout.SetInput
@@ -43,6 +51,7 @@ object SummaryTags {
     const val NOTE = "summary_note"
     const val SETS_TOTAL = "summary_sets_total"
     const val EXERCISE_CARD = "summary_exercise_card"
+    const val SET_ROW = "summary_set_row"
 }
 
 /** Stateful wrapper around [SummaryScreen]. The session id comes from the navigation argument. */
@@ -60,7 +69,7 @@ fun SummaryRoute(
  * [onHome] is the button action: "Fine" after a workout, or "Indietro" (back to the history)
  * when [fromHistory] is true.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SummaryScreen(
     state: SummaryUiState,
@@ -71,46 +80,60 @@ fun SummaryScreen(
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text((state as? SummaryUiState.Ready)?.dayName.orEmpty()) })
+            TopAppBar(
+                title = { Text((state as? SummaryUiState.Ready)?.dayName.orEmpty()) },
+                expandedHeight = 56.dp,
+            )
         },
     ) { padding ->
         when (state) {
             is SummaryUiState.Ready -> LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(key = "header") {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
                                 stringResource(R.string.summary_title),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleLarge,
                             )
-                            if (state.imported) {
-                                Text(
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                TargetValue(
+                                    R.string.summary_label_date,
                                     formatSessionDate(state.startedAt, zone, locale),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    modifier = Modifier.testTag(SummaryTags.DATE),
+                                    Modifier.testTag(SummaryTags.DATE),
                                 )
+                                // Imported workouts have no duration.
+                                if (!state.imported) {
+                                    TargetValue(
+                                        R.string.summary_label_duration,
+                                        formatDuration(state.durationMillis),
+                                        Modifier.testTag(SummaryTags.DURATION),
+                                    )
+                                }
+                                TargetValue(
+                                    R.string.summary_label_sets,
+                                    stringResource(R.string.summary_sets_fraction, state.doneSets, state.plannedSets),
+                                    Modifier.testTag(SummaryTags.SETS_TOTAL),
+                                )
+                            }
+                            if (state.imported) {
                                 Text(
                                     stringResource(R.string.summary_imported),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.outline,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.testTag(SummaryTags.IMPORTED),
                                 )
-                            } else {
-                                Text(
-                                    stringResource(R.string.summary_duration, formatDuration(state.durationMillis)),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    modifier = Modifier.testTag(SummaryTags.DURATION),
-                                )
                             }
-                            Text(
-                                stringResource(R.string.summary_sets_done, state.doneSets, state.plannedSets),
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.testTag(SummaryTags.SETS_TOTAL),
-                            )
                         }
                     }
                 }
@@ -138,51 +161,87 @@ fun SummaryScreen(
 
 @Composable
 private fun ExerciseSummaryCard(ex: SummaryExercise) {
-    Card(Modifier.fillMaxWidth().testTag(SummaryTags.EXERCISE_CARD)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Card(
+        Modifier.fillMaxWidth().testTag(SummaryTags.EXERCISE_CARD),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(
                     ex.exercise.name,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     // Only what was done: the plan may have been edited since.
                     stringResource(R.string.exercise_sets_only, ex.loggedSets.size),
                     style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (ex.loggedSets.isEmpty()) {
                 Text(
                     stringResource(R.string.summary_no_sets),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            for (set in ex.loggedSets) {
-                Text(setLine(set), style = MaterialTheme.typography.bodyMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (set in ex.loggedSets) {
+                    SetRow(set)
+                }
             }
             ex.note?.let {
-                Text(
-                    stringResource(R.string.summary_note, it),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.testTag(SummaryTags.NOTE),
-                )
+                NoteRow(it, stringResource(R.string.day_note), Modifier.testTag(SummaryTags.NOTE))
             }
         }
     }
 }
 
+/** One logged set: number, load and reps, then the outcome. Read as one item by screen readers. */
 @Composable
-private fun setLine(set: LoggedSet): String {
-    val load = SetInput.formatLoad(set.loadKg)
-    return if (set.outcome == SetOutcome.BUFFER) {
-        if (set.rir == null) {
-            stringResource(R.string.summary_set_buffer_no_rir, load, set.reps)
-        } else {
-            stringResource(R.string.summary_set_buffer, load, set.reps, set.rir)
-        }
-    } else {
-        stringResource(R.string.summary_set_failure, load, set.reps)
+private fun SetRow(set: LoggedSet) {
+    Row(
+        Modifier.fillMaxWidth().testTag(SummaryTags.SET_ROW).semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            set.setNumber.toString(),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(32.dp),
+        )
+        Text(
+            stringResource(
+                R.string.summary_load_reps,
+                SetInput.formatLoad(set.loadKg),
+                set.reps,
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            outcomeText(set),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+        )
     }
+}
+
+@Composable
+private fun outcomeText(set: LoggedSet): String = if (set.outcome == SetOutcome.BUFFER) {
+    val rir = set.rir
+    if (rir == null) {
+        stringResource(R.string.workout_set_buffer_no_rir)
+    } else {
+        stringResource(R.string.workout_set_buffer, rir)
+    }
+} else {
+    stringResource(R.string.workout_outcome_failure)
 }
