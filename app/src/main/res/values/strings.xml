@@ -84,9 +84,13 @@
     <string name="workout_increment_2_5">+2,5 kg</string>
     <string name="workout_increment_5">+5 kg</string>
     <string name="workout_progress">%1$d/%2$d serie</string>
-    <string name="workout_set_summary_buffer">%1$d · %2$s kg × %3$d · Buffer RIR %4$d</string>
-    <string name="workout_set_summary_buffer_no_rir">%1$d · %2$s kg × %3$d · Buffer RIR n/d</string>
-    <string name="workout_set_summary_failure">%1$d · %2$s kg × %3$d · Cedimento</string>
+    <string name="workout_set_value">%1$s kg × %2$d</string>
+    <string name="workout_set_buffer">Buffer RIR %1$d</string>
+    <string name="workout_set_buffer_no_rir">Buffer RIR n/d</string>
+    <string name="workout_set_done">Serie %1$d completata</string>
+    <string name="workout_exercise_done">Esercizio completato</string>
+    <string name="workout_sets_complete">Tutte le serie completate</string>
+    <string name="workout_sets_missing">Serie ancora da completare</string>
     <string name="workout_set_pending">Serie %1$d</string>
     <string name="workout_load_label">Carico (kg)</string>
     <string name="workout_reps_label">Ripetizioni</string>

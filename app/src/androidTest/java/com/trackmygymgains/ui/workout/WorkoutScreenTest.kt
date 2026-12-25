@@ -3,7 +3,19 @@ package com.trackmygymgains.ui.workout
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertRangeInfoEquals
+import androidx.compose.ui.test.hasImeAction
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -119,6 +131,67 @@ class WorkoutScreenTest {
             .assertTextEquals("Hai completato tutte le serie. Vuoi terminare l'allenamento?")
     }
 
+    private fun assertHeader(text: String, fraction: Float) {
+        rule.onNodeWithTag(WorkoutTags.HEADER_PROGRESS).assertTextEquals(text).assertIsDisplayed()
+        rule.waitForIdle()
+        rule.onNodeWithTag(WorkoutTags.HEADER_PROGRESS_BAR)
+            .assertRangeInfoEquals(ProgressBarRangeInfo(fraction, 0f..1f))
+    }
+
+    @Test
+    fun headerShowsOverallProgressAcrossExercisesAndStaysWhileScrolling() {
+        val first = ui(logged = (1..3).map { logged(it, 80.0, 8, SetOutcome.BUFFER, 2) }).exercises.first()
+        val second = ui(exercise = exercise.copy(id = 2, name = "DIP")).exercises.first()
+        show(WorkoutUiState.Ready("FULL BODY 1", listOf(first, second)))
+
+        assertHeader("3/6 serie", 0.5f)
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
+        assertHeader("3/6 serie", 0.5f)
+    }
+
+    @Test
+    fun completedExerciseShowsCheck() {
+        show(ui(logged = (1..3).map { logged(it, 80.0, 8, SetOutcome.BUFFER, 2) }))
+
+        rule.onNodeWithContentDescription("Esercizio completato").assertIsDisplayed()
+    }
+
+    @Test
+    fun exerciseWithSetsToDoHasNoCheck() {
+        show(ui(logged = listOf(logged(1, 80.0, 8, SetOutcome.BUFFER, 2))))
+
+        rule.onNodeWithTag(WorkoutTags.EXERCISE_DONE).assertDoesNotExist()
+    }
+
+    @Test
+    fun finishButtonTellsWhetherSetsAreMissing() {
+        var state by mutableStateOf(ui())
+        rule.setContent { TrackMyGymGainsTheme { WorkoutScreen(state = state) } }
+        val button = rule.onNodeWithTag(WorkoutTags.FINISH)
+
+        button.performScrollTo()
+            .assert(hasStateDescription(context.getString(R.string.workout_sets_missing)))
+        rule.runOnIdle { state = ui(logged = (1..3).map { logged(it, 80.0, 8, SetOutcome.BUFFER, 2) }) }
+
+        button.performScrollTo()
+            .assert(hasStateDescription(context.getString(R.string.workout_sets_complete)))
+    }
+
+    @Test
+    fun keyboardActionsGoFromLoadToRepsThenDoneWithoutSubmitting() {
+        val submitted = Submitted()
+        show(ui(), submitted)
+
+        rule.onNodeWithTag(WorkoutTags.LOAD_FIELD).assert(hasImeAction(ImeAction.Next)).performTextInput("80")
+        rule.onNodeWithTag(WorkoutTags.LOAD_FIELD).performImeAction()
+        rule.onNodeWithTag(WorkoutTags.REPS_FIELD).assertIsFocused().assert(hasImeAction(ImeAction.Done))
+        rule.onNodeWithTag(WorkoutTags.REPS_FIELD).performTextInput("8")
+        rule.onNodeWithTag(WorkoutTags.REPS_FIELD).performImeAction()
+
+        rule.onNodeWithTag(WorkoutTags.REPS_FIELD).assertIsNotFocused()
+        assertEquals(emptyList<List<Any?>>(), submitted.calls)
+    }
+
     @Test
     fun showsExerciseTargetsNotesAndProgress() {
         show(ui(logged = listOf(logged(1, 80.0, 8, SetOutcome.BUFFER, 2))))
@@ -126,7 +199,7 @@ class WorkoutScreenTest {
         rule.onNodeWithText("PULL UP").assertIsDisplayed()
         rule.onNodeWithText("3 × 4-6 · RIR 1-2 · Rec. 3:00").assertIsDisplayed()
         rule.onNodeWithText("NO ELASTICO").assertIsDisplayed()
-        rule.onNodeWithText("1/3 serie").assertIsDisplayed()
+        rule.onNodeWithTag(WorkoutTags.EXERCISE_PROGRESS).assertTextEquals("1/3 serie")
         rule.onNodeWithText("Serie 3").assertIsDisplayed()
     }
 
@@ -148,15 +221,20 @@ class WorkoutScreenTest {
             ),
         )
 
-        rule.onNodeWithText("1 · 80 kg × 8 · Buffer RIR 2").assertIsDisplayed()
-        rule.onNodeWithText("2 · 82,5 kg × 6 · Cedimento").assertIsDisplayed()
+        rule.onAllNodesWithTag(WorkoutTags.SET_SUMMARY)[0].assertIsDisplayed()
+            .assertTextContains("80 kg × 8").assertTextContains("Buffer RIR 2")
+        rule.onAllNodesWithTag(WorkoutTags.SET_SUMMARY)[1].assertIsDisplayed()
+            .assertTextContains("82,5 kg × 6").assertTextContains("Cedimento")
+        rule.onNodeWithContentDescription("Serie 1 completata").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Serie 2 completata").assertIsDisplayed()
     }
 
     @Test
     fun completedBufferSetWithoutRirShowsNd() {
         show(ui(logged = listOf(logged(1, 80.0, 8, SetOutcome.BUFFER, null))))
 
-        rule.onNodeWithText("1 · 80 kg × 8 · Buffer RIR n/d").assertIsDisplayed()
+        rule.onNodeWithTag(WorkoutTags.SET_SUMMARY)
+            .assertTextContains("80 kg × 8").assertTextContains("Buffer RIR n/d")
     }
 
     @Test
@@ -164,7 +242,7 @@ class WorkoutScreenTest {
         val submitted = Submitted()
         show(ui(logged = listOf(logged(1, 80.0, 8, SetOutcome.BUFFER, 2))), submitted)
 
-        rule.onNodeWithText("1 · 80 kg × 8 · Buffer RIR 2").performClick()
+        rule.onNodeWithText("80 kg × 8").performClick()
 
         assertEquals(listOf(1L to 1), submitted.edits)
     }
@@ -255,7 +333,12 @@ class WorkoutScreenTest {
         val manualStarts = mutableListOf<String>()
     }
 
-    private fun showRest(state: WorkoutUiState, rest: RestTimerState, calls: RestCalls = RestCalls()) {
+    private fun showRest(
+        state: WorkoutUiState,
+        rest: RestTimerState,
+        calls: RestCalls = RestCalls(),
+        keyboardOpen: Boolean = false,
+    ) {
         rule.setContent {
             TrackMyGymGainsTheme {
                 WorkoutScreen(
@@ -265,6 +348,7 @@ class WorkoutScreenTest {
                     onRestAdjust = { calls.adjusts += it },
                     onRestSkip = { calls.skips++ },
                     onRestFinishedShown = { calls.stops++ },
+                    keyboardOpen = keyboardOpen,
                 )
             }
         }
@@ -295,6 +379,29 @@ class WorkoutScreenTest {
         rule.mainClock.advanceTimeBy(10_000)
         rule.onNodeWithTag(WorkoutTags.REST_STOP).assertIsDisplayed()
         assertEquals(0, calls.stops)
+        rule.onNodeWithTag(WorkoutTags.REST_STOP).performClick()
+        assertEquals(1, calls.stops)
+    }
+
+    @Test
+    fun runningBannerIsOneLineWithKeyboardOpen() {
+        val calls = RestCalls()
+        showRest(ui(), RestTimerState.Running(0L, 180, 150_000L, "PULL UP"), calls, keyboardOpen = true)
+
+        rule.onNodeWithTag(WorkoutTags.REST_TIME).assertTextEquals("2:30")
+        rule.onNodeWithTag(WorkoutTags.REST_LABEL).assertDoesNotExist()
+        rule.onNodeWithTag(WorkoutTags.REST_MINUS).assertDoesNotExist()
+        rule.onNodeWithTag(WorkoutTags.REST_PLUS).assertDoesNotExist()
+        rule.onNodeWithTag(WorkoutTags.REST_SKIP).performClick()
+        assertEquals(1, calls.skips)
+    }
+
+    @Test
+    fun finishedBannerKeepsFermaWithKeyboardOpen() {
+        val calls = RestCalls()
+        showRest(ui(), RestTimerState.Finished(180, "PULL UP"), calls, keyboardOpen = true)
+
+        rule.onNodeWithTag(WorkoutTags.REST_FINISHED).assertIsDisplayed()
         rule.onNodeWithTag(WorkoutTags.REST_STOP).performClick()
         assertEquals(1, calls.stops)
     }

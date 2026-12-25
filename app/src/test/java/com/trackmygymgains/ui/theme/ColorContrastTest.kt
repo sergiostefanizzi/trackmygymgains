@@ -2,7 +2,9 @@ package com.trackmygymgains.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import com.trackmygymgains.ui.workout.SUGGESTION_ALPHA
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,6 +39,12 @@ class ColorContrastTest {
             "primary on surface" to (primary to surface),
             "tertiary on surface" to (tertiary to surface),
             "error on surface" to (error to surface),
+            // Workout screen.
+            "onSurfaceVariant on surfaceContainer" to (onSurfaceVariant to surfaceContainer),
+            "onSurfaceVariant on surfaceContainerLow" to (onSurfaceVariant to surfaceContainerLow),
+            "onSurface on surfaceContainerHigh" to (onSurface to surfaceContainerHigh),
+            "suggestion on surface" to
+                (onSurfaceVariant.copy(alpha = SUGGESTION_ALPHA).compositeOver(surface) to surface),
         ).forEach { (name, pair) ->
             val ratio = contrast(pair.first, pair.second)
             assertTrue("$name: $ratio", ratio >= 4.5f)

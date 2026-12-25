@@ -132,7 +132,7 @@ class MainActivityWithPlanTest {
     fun startFromPlanResumeThenCancelFromOverflow() {
         startFromPlan()
         logSet("0", "6")
-        val summary = "1 · 0 kg × 6 · Buffer RIR 1"
+        val summary = "0 kg × 6"
         waitForText(summary)
         composeRule.onNodeWithTag(BottomBarTags.WORKOUT).assertIsSelected()
 
@@ -156,7 +156,7 @@ class MainActivityWithPlanTest {
     fun finishShowsSummaryThenDayListAndSecondWorkoutStartsClean() {
         startFromPlan()
         logSet("80", "8")
-        waitForText("1 · 80 kg × 8 · Buffer RIR 1")
+        waitForText("80 kg × 8")
         finishAndLeaveSummary()
 
         composeRule.onNodeWithTag(BottomBarTags.WORKOUT).assertIsSelected()
@@ -166,7 +166,7 @@ class MainActivityWithPlanTest {
         waitForText("PULL UP")
         composeRule.onNodeWithTag(WorkoutTags.SET_SUMMARY).assertDoesNotExist()
         logSet("82", "7")
-        waitForText("1 · 82 kg × 7 · Buffer RIR 1")
+        waitForText("82 kg × 7")
         finishAndLeaveSummary()
         composeRule.onNodeWithTag(WorkoutTabTags.DAY_LIST).assertIsDisplayed()
     }
@@ -177,6 +177,8 @@ class MainActivityWithPlanTest {
         logSet("80", "6")
 
         waitForTag(WorkoutTags.REST_BANNER)
+        // The banner is compact while the keyboard is still closing.
+        waitForTag(WorkoutTags.REST_LABEL)
         composeRule.onNodeWithTag(WorkoutTags.REST_LABEL).assertTextEquals("PULL UP")
         val time = composeRule.onNodeWithTag(WorkoutTags.REST_TIME).fetchSemanticsNode()
             .config[SemanticsProperties.Text].joinToString("") { it.text }
@@ -192,7 +194,7 @@ class MainActivityWithPlanTest {
     fun finishedWorkoutIsInHistoryAndSummaryFromHistoryGoesBackToIt() {
         startFromPlan()
         logSet("80", "8")
-        waitForText("1 · 80 kg × 8 · Buffer RIR 1")
+        waitForText("80 kg × 8")
         finishAndLeaveSummary()
 
         openSection(BottomBarTags.HISTORY)
